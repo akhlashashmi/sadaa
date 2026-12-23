@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Minimalistic symmetric 5-bar pill waveform inside the 66dp adaptive safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bar 1 (outer left) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,47a2.5,2.5 0,0 1,2.5,2.5v9a2.5,2.5 0,0 1,-5,0v-9A2.5,2.5 0,0 1,34,47z" />
+    <!-- Bar 2 (inner left) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,37a2.5,2.5 0,0 1,2.5,2.5v29a2.5,2.5 0,0 1,-5,0v-29A2.5,2.5 0,0 1,44,37z" />
+    <!-- Bar 3 (center peak) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,28a2.5,2.5 0,0 1,2.5,2.5v47a2.5,2.5 0,0 1,-5,0v-47A2.5,2.5 0,0 1,54,28z" />
+    <!-- Bar 4 (inner right) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M64,37a2.5,2.5 0,0 1,2.5,2.5v29a2.5,2.5 0,0 1,-5,0v-29A2.5,2.5 0,0 1,64,37z" />
+    <!-- Bar 5 (outer right) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M74,47a2.5,2.5 0,0 1,2.5,2.5v9a2.5,2.5 0,0 1,-5,0v-9A2.5,2.5 0,0 1,74,47z" />
+</vector>
