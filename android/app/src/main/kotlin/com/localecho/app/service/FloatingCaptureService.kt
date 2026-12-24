@@ -106,6 +106,9 @@ class FloatingCaptureService : Service() {
     // Crisp spring-like decelerating curve for fluid open/close morphing
     private val morphInterpolator = PathInterpolator(0.18f, 0.96f, 0.30f, 1.0f)
 
+    @Volatile
+    private var explicitlyStopped: Boolean = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -117,7 +120,9 @@ class FloatingCaptureService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_HIDE -> {
+                explicitlyStopped = true
                 setBubblePreference(this, false)
+                com.localecho.app.worker.HandleWatchdogWorker.cancelIfUnused(this)
                 removeOverlay()
                 stopSelf()
                 return START_NOT_STICKY
@@ -128,14 +133,21 @@ class FloatingCaptureService : Service() {
             }
         }
 
+        explicitlyStopped = false
         if (!Settings.canDrawOverlays(this)) {
             Log.w(TAG, "Overlay permission not granted; stopping FloatingCaptureService.")
+            explicitlyStopped = true
             setBubblePreference(this, false)
             stopSelf()
             return START_NOT_STICKY
         }
 
-        startForegroundSafe()
+        if (!startForegroundSafe()) {
+            scheduleSelfRestart(delayMs = 2500L)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        com.localecho.app.worker.HandleWatchdogWorker.schedule(this)
         if (rootWrapper == null) {
             createEdgeHandleOverlay()
             registerScreenCaptureMonitors()
@@ -144,9 +156,9 @@ class FloatingCaptureService : Service() {
         return START_STICKY
     }
 
-    private fun startForegroundSafe() {
+    private fun startForegroundSafe(): Boolean {
         val notification = NotificationHelper.buildOverlayServiceNotification(this)
-        try {
+        return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
                     NotificationHelper.NOTIFICATION_ID_OVERLAY,
@@ -156,8 +168,10 @@ class FloatingCaptureService : Service() {
             } else {
                 startForeground(NotificationHelper.NOTIFICATION_ID_OVERLAY, notification)
             }
+            true
         } catch (e: Exception) {
             Log.w(TAG, "Unable to promote FloatingCaptureService to foreground", e)
+            false
         }
     }
 
@@ -1048,10 +1062,50 @@ class FloatingCaptureService : Service() {
         stopIcon = null
     }
 
+    private fun scheduleSelfRestart(delayMs: Long = 1500L) {
+        try {
+            val prefs = getSharedPreferences(WorkScheduler.PREFS_NAME, Context.MODE_PRIVATE)
+            if (!prefs.getBoolean(WorkScheduler.PREF_FLOATING_BUBBLE, false) ||
+                !Settings.canDrawOverlays(this)
+            ) {
+                return
+            }
+            val restartIntent = Intent(this, com.localecho.app.worker.QueueRecoveryReceiver::class.java).apply {
+                action = com.localecho.app.worker.QueueRecoveryReceiver.ACTION_RESTART_HANDLE
+            }
+            val pi = android.app.PendingIntent.getBroadcast(
+                this,
+                7701,
+                restartIntent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            val am = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            val triggerAt = android.os.SystemClock.elapsedRealtime() + delayMs
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
+            } else {
+                am.set(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to schedule handle restart: ${e.message}")
+        }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!explicitlyStopped) {
+            scheduleSelfRestart(delayMs = 1500L)
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
+        val shouldRestart = !explicitlyStopped
         removeOverlay()
         isRunning = false
         instance = null
+        if (shouldRestart) {
+            scheduleSelfRestart(delayMs = 2000L)
+        }
         super.onDestroy()
     }
 

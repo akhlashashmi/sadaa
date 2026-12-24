@@ -62,13 +62,23 @@
             android:name=".service.VoiceCaptureService"
             android:enabled="true"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="microphone" />
+
+        <!-- Foreground Offline Transcription Service (no 10-min WorkManager wall) -->
+        <service
+            android:name=".service.TranscriptionService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Floating Always-Accessible Capture Toggle Overlay Service -->
         <service
             android:name=".service.FloatingCaptureService"
             android:enabled="true"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
@@ -86,7 +96,7 @@
             android:name=".tile.QuickCaptureTileService"
             android:exported="true"
             android:icon="@drawable/ic_mic_notification"
-            android:label="Sada"
+            android:label="Sadaa"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -115,7 +125,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Boot / Update Queue Recovery Receiver -->
+        <!-- Boot / Update / Task-Kill Queue & Handle Recovery Receiver -->
         <receiver
             android:name=".worker.QueueRecoveryReceiver"
             android:enabled="true"
@@ -123,6 +133,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="com.localecho.app.ACTION_RESTART_HANDLE" />
             </intent-filter>
         </receiver>
 

@@ -2,6 +2,7 @@
 #include <jni.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstdint>
 #include <cstring>
@@ -14,8 +15,15 @@
 
 namespace {
 
-constexpr const char* kLogTag = "LocalEchoWhisperJNI";
+constexpr const char* kLogTag = "SadaaWhisperJNI";
 constexpr int kExpectedSampleRate = 16000;
+constexpr size_t kDetectMaxSamples = kExpectedSampleRate * 30;  // 30s only for EN/UR detection.
+
+std::atomic<bool> g_cancelRequested{false};
+
+bool AbortCallback(void* /* user_data */) {
+    return g_cancelRequested.load(std::memory_order_relaxed);
+}
 
 struct WhisperContextDeleter {
     void operator()(whisper_context* ctx) const noexcept {
@@ -202,10 +210,13 @@ std::string TrimUtf8(const std::string& input) {
     return input.substr(start, end - start);
 }
 
-/// Constrained bilingual detector: distinguishes ONLY Urdu ('ur') vs English ('en')
-/// so short Urdu clips are never misclassified as Hindi (Devanagari), Arabic, or Persian.
-std::string DetectEnglishOrUrdu(whisper_context* ctx, const std::vector<float>& pcmSamples, int threads) {
-    if (whisper_pcm_to_mel(ctx, pcmSamples.data(), static_cast<int>(pcmSamples.size()), threads) != 0) {
+/// Constrained bilingual detector: runs ONLY on at most the first 30 seconds
+/// so long clips never compute mel spectrograms twice over the full recording.
+std::string DetectEnglishOrUrdu(whisper_context* ctx, const float* pcmSamples, size_t sampleCount, int threads) {
+    const int detectSamples = static_cast<int>(std::min(sampleCount, kDetectMaxSamples));
+    if (detectSamples <= 0) return "ur";
+
+    if (whisper_pcm_to_mel(ctx, pcmSamples, detectSamples, threads) != 0) {
         __android_log_print(ANDROID_LOG_WARN, kLogTag, "whisper_pcm_to_mel failed; defaulting to 'ur'");
         return "ur";
     }
@@ -230,16 +241,14 @@ std::string DetectEnglishOrUrdu(whisper_context* ctx, const std::vector<float>& 
     const float pFa = probOf("fa");
     const float pAr = probOf("ar");
 
-    // In Whisper, spoken Urdu often splits probability mass across ur/hi/pa/fa/ar,
-    // whereas spoken English (even Pakistani-accented) concentrates mass directly on 'en'.
     const float urGroup = pUr + 0.55f * pHi + 0.45f * pPa + 0.35f * pFa + 0.25f * pAr;
     const std::string chosen = (urGroup >= pEn) ? "ur" : "en";
 
     __android_log_print(
         ANDROID_LOG_INFO,
         kLogTag,
-        "EN/UR detect -> chosen=%s (pEn=%.3f pUr=%.3f pHi=%.3f pPa=%.3f pFa=%.3f pAr=%.3f urGroup=%.3f)",
-        chosen.c_str(), pEn, pUr, pHi, pPa, pFa, pAr, urGroup);
+        "EN/UR detect (%d samples) -> %s (pEn=%.3f pUr=%.3f urGroup=%.3f)",
+        detectSamples, chosen.c_str(), pEn, pUr, urGroup);
 
     return chosen;
 }
@@ -249,8 +258,254 @@ bool ContainsModelName(const char* path, const char* needle) {
     return std::strstr(path, needle) != nullptr;
 }
 
+std::string RunInference(
+    whisper_context* ctx,
+    const std::string& modelPath,
+    const float* samples,
+    size_t sampleCount,
+    int threads,
+    const std::string& requestedLang,
+    bool highAccuracy,
+    int& outStatus,
+    std::string& outResolvedLang) {
+    const bool isMultilingual = whisper_is_multilingual(ctx) != 0;
+    if (!isMultilingual) {
+        outResolvedLang = "en";
+    } else if (requestedLang == "ur") {
+        outResolvedLang = "ur";
+    } else if (requestedLang == "en") {
+        outResolvedLang = "en";
+    } else if (requestedLang == "auto") {
+        outResolvedLang = "auto";
+    } else {
+        outResolvedLang = DetectEnglishOrUrdu(ctx, samples, sampleCount, threads);
+    }
+
+    // Balanced fast/accurate decoding: avoid 6x temperature fallback loops + 3x beam blowup
+    // that previously caused 10-minute Urdu/English clips to stall for 30-60+ minutes on mobile CPUs.
+    const bool isLargeOrMedium =
+        ContainsModelName(modelPath.c_str(), "medium") ||
+        ContainsModelName(modelPath.c_str(), "large");
+    const bool isSmall = ContainsModelName(modelPath.c_str(), "small");
+    // Use beam_size=2 only for small/medium/large when highAccuracy is on (never >2 on CPU).
+    const bool useBeamSearch = highAccuracy && (isSmall || isLargeOrMedium) && isMultilingual;
+
+    whisper_full_params wparams = whisper_full_default_params(
+        useBeamSearch ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
+
+    wparams.n_threads = threads;
+    wparams.language = outResolvedLang.c_str();
+    wparams.translate = false;  // Keep Urdu in faithful Urdu script.
+    wparams.detect_language = false;
+    wparams.no_context = true;
+    wparams.single_segment = false;
+    wparams.suppress_blank = true;
+    wparams.suppress_nst = true;
+    wparams.temperature = 0.0f;
+    // Cap fallback temperature escalation: at most 1 retry (0.0 -> 0.4) to prevent 6x hangs.
+    wparams.temperature_inc = highAccuracy ? 0.4f : 0.0f;
+    wparams.entropy_thold = 2.8f;
+    wparams.logprob_thold = -1.2f;
+    wparams.no_speech_thold = 0.6f;
+    wparams.print_progress = false;
+    wparams.print_realtime = false;
+    wparams.print_special = false;
+    wparams.print_timestamps = false;
+    wparams.abort_callback = AbortCallback;
+    wparams.abort_callback_user_data = nullptr;
+
+    if (useBeamSearch) {
+        wparams.beam_search.beam_size = 2;
+    } else {
+        wparams.greedy.best_of = 1;
+    }
+
+    __android_log_print(
+        ANDROID_LOG_INFO,
+        kLogTag,
+        "Decoding lang=%s mode=%s beam=%d temp_inc=%.1f threads=%d samples=%zu",
+        outResolvedLang.c_str(),
+        useBeamSearch ? "beam_search" : "greedy",
+        useBeamSearch ? wparams.beam_search.beam_size : wparams.greedy.best_of,
+        wparams.temperature_inc,
+        threads,
+        sampleCount);
+
+    outStatus = whisper_full(ctx, wparams, samples, static_cast<int>(sampleCount));
+    if (outStatus != 0) {
+        return "";
+    }
+
+    std::string transcript;
+    const int nSegments = whisper_full_n_segments(ctx);
+    for (int i = 0; i < nSegments; ++i) {
+        const char* segmentText = whisper_full_get_segment_text(ctx, i);
+        if (segmentText != nullptr) {
+            transcript += segmentText;
+        }
+    }
+    return TrimUtf8(transcript);
+}
+
+// Persistent session wrapper for chunked transcription so the model weights load ONCE per recording.
+struct WhisperSession {
+    WhisperContextPtr ctx;
+    std::string modelPath;
+    std::string resolvedLang;
+};
+
 }  // namespace
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_localecho_app_worker_WhisperNativeBridge_nativeRequestCancel(
+    JNIEnv* /* env */,
+    jobject /* this */) {
+    g_cancelRequested.store(true, std::memory_order_relaxed);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_localecho_app_worker_WhisperNativeBridge_nativeClearCancel(
+    JNIEnv* /* env */,
+    jobject /* this */) {
+    g_cancelRequested.store(false, std::memory_order_relaxed);
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_localecho_app_worker_WhisperNativeBridge_nativeInitSession(
+    JNIEnv* env,
+    jobject /* this */,
+    jstring modelPathJ) {
+    const JniUtfString modelPath(env, modelPathJ);
+    if (modelPath.empty()) {
+        ThrowRuntimeException(env, "Model path is empty");
+        return 0L;
+    }
+
+    g_cancelRequested.store(false, std::memory_order_relaxed);
+    whisper_context_params cparams = whisper_context_default_params();
+    cparams.use_gpu = false;
+    cparams.flash_attn = false;
+
+    WhisperContextPtr ctx(whisper_init_from_file_with_params(modelPath.c_str(), cparams));
+    if (!ctx) {
+        __android_log_print(ANDROID_LOG_ERROR, kLogTag, "Failed to init whisper context from %s", modelPath.c_str());
+        ThrowRuntimeException(env, "Failed to initialize whisper.cpp model (file may be corrupt or too large for RAM)");
+        return 0L;
+    }
+
+    auto* session = new WhisperSession{std::move(ctx), std::string(modelPath.c_str()), ""};
+    return reinterpret_cast<jlong>(session);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_localecho_app_worker_WhisperNativeBridge_nativeDetectLanguage(
+    JNIEnv* env,
+    jobject /* this */,
+    jlong handle,
+    jfloatArray pcmSamplesJ,
+    jint threadsJ,
+    jstring requestedLangJ) {
+    auto* session = reinterpret_cast<WhisperSession*>(handle);
+    if (session == nullptr || !session->ctx) {
+        ThrowRuntimeException(env, "Invalid Whisper session handle");
+        return nullptr;
+    }
+    const JniUtfString reqLang(env, requestedLangJ);
+    const std::string requested = reqLang.empty() ? "en_ur" : std::string(reqLang.c_str());
+    const int threads = std::clamp(static_cast<int>(threadsJ), 1, 8);
+
+    if (whisper_is_multilingual(session->ctx.get()) == 0) {
+        session->resolvedLang = "en";
+        return env->NewStringUTF("en");
+    }
+    if (requested == "ur" || requested == "en" || requested == "auto") {
+        session->resolvedLang = requested;
+        return env->NewStringUTF(requested.c_str());
+    }
+
+    const jsize count = pcmSamplesJ ? env->GetArrayLength(pcmSamplesJ) : 0;
+    if (count <= 0) {
+        session->resolvedLang = "ur";
+        return env->NewStringUTF("ur");
+    }
+
+    std::vector<float> buf(static_cast<size_t>(count));
+    env->GetFloatArrayRegion(pcmSamplesJ, 0, count, buf.data());
+    session->resolvedLang = DetectEnglishOrUrdu(session->ctx.get(), buf.data(), buf.size(), threads);
+    return env->NewStringUTF(session->resolvedLang.c_str());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_localecho_app_worker_WhisperNativeBridge_nativeTranscribeChunk(
+    JNIEnv* env,
+    jobject /* this */,
+    jlong handle,
+    jfloatArray pcmSamplesJ,
+    jint threadsJ,
+    jstring languageJ,
+    jboolean highAccuracyJ) {
+    auto* session = reinterpret_cast<WhisperSession*>(handle);
+    if (session == nullptr || !session->ctx) {
+        ThrowRuntimeException(env, "Invalid Whisper session handle");
+        return nullptr;
+    }
+    if (pcmSamplesJ == nullptr) {
+        return env->NewStringUTF("");
+    }
+    const jsize count = env->GetArrayLength(pcmSamplesJ);
+    if (count <= 0) {
+        return env->NewStringUTF("");
+    }
+
+    const JniUtfString langJ(env, languageJ);
+    const std::string reqLang = langJ.empty()
+        ? (session->resolvedLang.empty() ? "en_ur" : session->resolvedLang)
+        : std::string(langJ.c_str());
+    const int threads = std::clamp(static_cast<int>(threadsJ), 1, 8);
+    const bool highAccuracy = (highAccuracyJ == JNI_TRUE);
+
+    std::vector<float> samples(static_cast<size_t>(count));
+    env->GetFloatArrayRegion(pcmSamplesJ, 0, count, samples.data());
+
+    int status = 0;
+    std::string resolved;
+    const std::string text = RunInference(
+        session->ctx.get(),
+        session->modelPath,
+        samples.data(),
+        samples.size(),
+        threads,
+        reqLang,
+        highAccuracy,
+        status,
+        resolved);
+
+    if (status != 0) {
+        if (g_cancelRequested.load(std::memory_order_relaxed)) {
+            ThrowRuntimeException(env, "TRANSCRIPTION_CANCELLED");
+        } else {
+            __android_log_print(ANDROID_LOG_ERROR, kLogTag, "whisper_full chunk failed with status %d", status);
+            ThrowRuntimeException(env, "whisper_full inference failed");
+        }
+        return nullptr;
+    }
+
+    if (session->resolvedLang.empty() && !resolved.empty()) {
+        session->resolvedLang = resolved;
+    }
+    return env->NewStringUTF(text.c_str());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_localecho_app_worker_WhisperNativeBridge_nativeReleaseSession(
+    JNIEnv* /* env */,
+    jobject /* this */,
+    jlong handle) {
+    auto* session = reinterpret_cast<WhisperSession*>(handle);
+    delete session;
+}
+
+// Legacy single-shot JNI entry point retained for backwards compatibility.
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_localecho_app_worker_TranscriptionWorker_nativeTranscribe(
     JNIEnv* env,
@@ -269,6 +524,7 @@ Java_com_localecho_app_worker_TranscriptionWorker_nativeTranscribe(
         return nullptr;
     }
 
+    g_cancelRequested.store(false, std::memory_order_relaxed);
     const int threads = std::clamp(static_cast<int>(threadsJ), 1, 8);
     const std::string requestedLang = requestedLangJ.empty() ? "en_ur" : std::string(requestedLangJ.c_str());
     const bool highAccuracy = (highAccuracyJ == JNI_TRUE);
@@ -276,7 +532,6 @@ Java_com_localecho_app_worker_TranscriptionWorker_nativeTranscribe(
     std::vector<float> pcmSamples;
     std::string readError;
     if (!ReadWavPcm16Mono(wavPath.c_str(), pcmSamples, readError)) {
-        __android_log_print(ANDROID_LOG_ERROR, kLogTag, "WAV load failed: %s", readError.c_str());
         ThrowRuntimeException(env, readError.c_str());
         return nullptr;
     }
@@ -287,93 +542,25 @@ Java_com_localecho_app_worker_TranscriptionWorker_nativeTranscribe(
 
     WhisperContextPtr ctx(whisper_init_from_file_with_params(modelPath.c_str(), cparams));
     if (!ctx) {
-        __android_log_print(ANDROID_LOG_ERROR, kLogTag, "Failed to initialize whisper context from %s", modelPath.c_str());
         ThrowRuntimeException(env, "Failed to initialize whisper.cpp model context");
         return nullptr;
     }
 
-    const bool isMultilingual = whisper_is_multilingual(ctx.get()) != 0;
-    std::string resolvedLang = "en";
-
-    if (!isMultilingual) {
-        resolvedLang = "en";
-        __android_log_print(ANDROID_LOG_WARN, kLogTag, "Model is English-only; forcing language='en'.");
-    } else if (requestedLang == "ur") {
-        resolvedLang = "ur";
-    } else if (requestedLang == "en") {
-        resolvedLang = "en";
-    } else if (requestedLang == "auto") {
-        resolvedLang = "auto";
-    } else {
-        // Default enterprise bilingual mode: constrain detection to Urdu vs English.
-        resolvedLang = DetectEnglishOrUrdu(ctx.get(), pcmSamples, threads);
-    }
-
-    // Use Beam Search for small/medium/large-v3-turbo when highAccuracy is enabled
-    // (substantially lowers Urdu WER and prevents dropped/garbled Nastaliq words).
-    const bool isLargerModel =
-        ContainsModelName(modelPath.c_str(), "small") ||
-        ContainsModelName(modelPath.c_str(), "medium") ||
-        ContainsModelName(modelPath.c_str(), "large");
-    const bool useBeamSearch = highAccuracy && isLargerModel && isMultilingual;
-
-    whisper_full_params wparams = whisper_full_default_params(
-        useBeamSearch ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
-
-    wparams.n_threads = threads;
-    wparams.language = resolvedLang.c_str();
-    wparams.translate = false;  // Critical: keep Urdu in faithful Urdu script (never translate to English).
-    wparams.detect_language = false;
-    wparams.no_context = true;
-    wparams.single_segment = false;
-    wparams.suppress_blank = true;
-    wparams.suppress_nst = true;
-    wparams.temperature = 0.0f;
-    wparams.temperature_inc = 0.2f;
-    wparams.entropy_thold = 2.4f;
-    wparams.no_speech_thold = 0.6f;
-    wparams.print_progress = false;
-    wparams.print_realtime = false;
-    wparams.print_special = false;
-    wparams.print_timestamps = false;
-
-    if (useBeamSearch) {
-        wparams.beam_search.beam_size = 3;
-    } else {
-        wparams.greedy.best_of = (highAccuracy && resolvedLang == "ur") ? 2 : 1;
-    }
-
-    __android_log_print(
-        ANDROID_LOG_INFO,
-        kLogTag,
-        "Transcribing lang=%s mode=%s beam=%d threads=%d samples=%zu",
-        resolvedLang.c_str(),
-        useBeamSearch ? "beam_search" : "greedy",
-        useBeamSearch ? wparams.beam_search.beam_size : wparams.greedy.best_of,
-        threads,
-        pcmSamples.size());
-
-    const int status = whisper_full(
+    int status = 0;
+    std::string resolved;
+    const std::string text = RunInference(
         ctx.get(),
-        wparams,
+        std::string(modelPath.c_str()),
         pcmSamples.data(),
-        static_cast<int>(pcmSamples.size()));
-
+        pcmSamples.size(),
+        threads,
+        requestedLang,
+        highAccuracy,
+        status,
+        resolved);
     if (status != 0) {
-        __android_log_print(ANDROID_LOG_ERROR, kLogTag, "whisper_full failed with status %d", status);
         ThrowRuntimeException(env, "whisper_full inference failed");
         return nullptr;
     }
-
-    std::string transcript;
-    const int nSegments = whisper_full_n_segments(ctx.get());
-    for (int i = 0; i < nSegments; ++i) {
-        const char* segmentText = whisper_full_get_segment_text(ctx.get(), i);
-        if (segmentText != nullptr) {
-            transcript += segmentText;
-        }
-    }
-
-    const std::string trimmed = TrimUtf8(transcript);
-    return env->NewStringUTF(trimmed.c_str());
+    return env->NewStringUTF(text.c_str());
 }

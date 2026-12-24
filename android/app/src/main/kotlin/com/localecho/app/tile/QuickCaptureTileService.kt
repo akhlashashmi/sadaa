@@ -37,6 +37,19 @@ class QuickCaptureTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         syncTileVisualState()
+        val prefs = getSharedPreferences(
+            com.localecho.app.worker.WorkScheduler.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        if (prefs.getBoolean(com.localecho.app.worker.WorkScheduler.PREF_FLOATING_BUBBLE, false) &&
+            android.provider.Settings.canDrawOverlays(this) &&
+            !FloatingCaptureService.isRunning
+        ) {
+            try {
+                FloatingCaptureService.start(applicationContext)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     override fun onClick() {

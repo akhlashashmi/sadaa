@@ -215,11 +215,21 @@ class PlatformBridge(
                     val id = call.argument<String>("id") ?: ""
                     if (id.isNotBlank()) {
                         com.localecho.app.worker.NativeQueueSpool.removeEverywhere(context, id)
+                        com.localecho.app.worker.TranscriptionRunner.deleteCheckpoint(context, id)
                     }
                     result.success(null)
                 } catch (e: Exception) {
                     result.error("REMOVE_QUEUED_ERROR", e.message, null)
                 }
+            }
+
+            "getTranscriptionStatus" -> {
+                result.success(com.localecho.app.worker.TranscriptionRunner.getStatusMap())
+            }
+
+            "cancelTranscription" -> {
+                com.localecho.app.service.TranscriptionService.cancel(context)
+                result.success(null)
             }
 
             "getQuickCaptureStatus" -> {

@@ -196,24 +196,47 @@ object NotificationHelper {
         manager.cancel(NOTIFICATION_ID_QUICK_CAPTURE)
     }
 
-    fun buildTranscribingNotification(context: Context, pendingCount: Int): Notification {
+    fun buildTranscribingNotification(
+        context: Context,
+        pendingCount: Int,
+        chunkDone: Int = 0,
+        totalChunks: Int = 0
+    ): Notification {
         ensureChannels(context)
-        val text = if (pendingCount > 1) {
-            "Processing $pendingCount voice note(s) offline…"
+        val hasProgress = totalChunks > 0
+        val percent = if (hasProgress) ((chunkDone * 100) / totalChunks).coerceIn(0, 100) else 0
+        val title = if (hasProgress) {
+            "Transcribing offline · $percent%"
         } else {
-            "Converting speech to text offline…"
+            "Transcribing locally"
         }
+        val text = when {
+            hasProgress && pendingCount > 1 -> "Part $chunkDone/$totalChunks · $pendingCount note(s) queued"
+            hasProgress -> "Part $chunkDone of $totalChunks · saved safely after each part"
+            pendingCount > 1 -> "Processing $pendingCount voice note(s) offline…"
+            else -> "Preparing speech audio offline…"
+        }
+        val cancelIntent = Intent(context, com.localecho.app.service.TranscriptionService::class.java).apply {
+            action = com.localecho.app.service.TranscriptionService.ACTION_CANCEL
+        }
+        val cancelPending = PendingIntent.getService(
+            context,
+            41,
+            cancelIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         return NotificationCompat.Builder(context, CHANNEL_CAPTURE)
             .setSmallIcon(R.drawable.ic_mic_notification)
-            .setContentTitle("Transcribing locally")
+            .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setProgress(0, 0, true)
+            .setProgress(if (hasProgress) totalChunks else 0, if (hasProgress) chunkDone else 0, !hasProgress)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(openAppPendingIntent(context, 40))
+            .addAction(0, "Pause", cancelPending)
             .build()
     }
 

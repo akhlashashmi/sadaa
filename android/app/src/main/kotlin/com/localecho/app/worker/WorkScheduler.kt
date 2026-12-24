@@ -7,12 +7,13 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
+import com.localecho.app.service.TranscriptionService
 import java.util.concurrent.TimeUnit
 
 /**
- * Enqueues expedited, serialized offline Whisper transcription jobs via WorkManager.
- * Uses APPEND_OR_REPLACE with unique queue name and RUN_AS_NON_EXPEDITED fallback
- * so transcription starts immediately upon stop even in Doze mode.
+ * Dispatches offline transcription jobs directly to [TranscriptionService] (foreground
+ * service with no 10-minute WorkManager timeout wall), falling back to expedited
+ * WorkManager ONLY when Android blocks background FGS starts (e.g., right after boot).
  */
 object WorkScheduler {
     const val UNIQUE_WORK_NAME = "local_echo_transcription_queue"
@@ -49,6 +50,49 @@ object WorkScheduler {
         if (highAccuracy != null) editor.putBoolean(PREF_HIGH_ACCURACY, resolvedHighAccuracy)
         editor.apply()
 
+        // Prefer dedicated foreground service (no 10-minute WorkManager kill wall!).
+        val started = TranscriptionService.start(
+            context = context,
+            modelPath = resolvedModelPath,
+            engineType = resolvedEngineType,
+            threads = resolvedThreads,
+            language = resolvedLanguage,
+            highAccuracy = resolvedHighAccuracy
+        )
+        if (started) {
+            return true
+        }
+
+        // Background fallback via expedited WorkManager.
+        return enqueueWorkManagerOnly(
+            context = context,
+            modelPath = resolvedModelPath,
+            threads = resolvedThreads,
+            language = resolvedLanguage,
+            highAccuracy = resolvedHighAccuracy,
+            engineType = resolvedEngineType
+        )
+    }
+
+    fun enqueueWorkManagerOnly(
+        context: Context,
+        modelPath: String? = null,
+        threads: Int? = null,
+        language: String? = null,
+        highAccuracy: Boolean? = null,
+        engineType: String? = null
+    ): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val resolvedModelPath = modelPath?.takeIf { it.isNotBlank() }
+            ?: prefs.getString(PREF_MODEL_PATH, null)
+        val resolvedEngineType = engineType?.takeIf { it.isNotBlank() }
+            ?: prefs.getString(PREF_ENGINE_TYPE, null)
+        val resolvedThreads = (threads ?: prefs.getInt(PREF_THREADS, 4)).coerceIn(1, 8)
+        val resolvedLanguage = language?.takeIf { it.isNotBlank() }
+            ?: prefs.getString(PREF_LANGUAGE, "en_ur")
+            ?: "en_ur"
+        val resolvedHighAccuracy = highAccuracy ?: prefs.getBoolean(PREF_HIGH_ACCURACY, true)
+
         val inputData = Data.Builder()
             .apply {
                 if (!resolvedModelPath.isNullOrBlank()) {
@@ -75,7 +119,7 @@ object WorkScheduler {
 
         WorkManager.getInstance(context).enqueueUniqueWork(
             UNIQUE_WORK_NAME,
-            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            ExistingWorkPolicy.KEEP,
             request
         )
         return true

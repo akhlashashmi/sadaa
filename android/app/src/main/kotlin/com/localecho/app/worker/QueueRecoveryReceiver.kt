@@ -10,18 +10,22 @@ import com.localecho.app.service.FloatingCaptureService
 
 /**
  * Resumes pending offline transcriptions and restores user-enabled background capture
- * surfaces (persistent notification & floating bubble) after device reboot or app update.
+ * surfaces (persistent notification & floating edge handle) after device reboot,
+ * app update, or unexpected OEM task kill.
  */
 class QueueRecoveryReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) {
+        if (action != Intent.ACTION_BOOT_COMPLETED &&
+            action != Intent.ACTION_MY_PACKAGE_REPLACED &&
+            action != ACTION_RESTART_HANDLE
+        ) {
             return
         }
 
         val prefs = context.getSharedPreferences(WorkScheduler.PREFS_NAME, Context.MODE_PRIVATE)
 
-        // Salvage any interrupted recordings stranded before reboot/update.
+        // Salvage any interrupted recordings stranded before reboot/update/kill.
         try {
             com.localecho.app.service.VoiceCaptureService.recoverOrphanedTempFiles(context)
         } catch (e: Exception) {
@@ -29,42 +33,45 @@ class QueueRecoveryReceiver : BroadcastReceiver() {
         }
 
         // Resume any pending audio transcriptions stranded before reboot/update.
-        try {
-            val pending = NativeQueueSpool.readPendingSorted(context)
-            if (pending.isNotEmpty()) {
-                Log.i(TAG, "Recovering ${pending.size} pending transcription(s) after $action")
-                WorkScheduler.enqueue(context)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to recover transcription queue", e)
-        }
-
-        // Restore persistent quick-capture notification if enabled.
-        if (prefs.getBoolean(WorkScheduler.PREF_PERSISTENT_NOTIFICATION, false)) {
+        if (action != ACTION_RESTART_HANDLE) {
             try {
-                NotificationHelper.postPersistentQuickCaptureNotification(
-                    context,
-                    isRecording = false,
-                    isTranscribing = false
-                )
+                val pending = NativeQueueSpool.readPendingSorted(context)
+                if (pending.isNotEmpty()) {
+                    Log.i(TAG, "Recovering ${pending.size} pending transcription(s) after $action")
+                    WorkScheduler.enqueue(context)
+                }
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to restore persistent capture notification", e)
+                Log.w(TAG, "Failed to recover transcription queue", e)
+            }
+
+            if (prefs.getBoolean(WorkScheduler.PREF_PERSISTENT_NOTIFICATION, false)) {
+                try {
+                    NotificationHelper.postPersistentQuickCaptureNotification(
+                        context,
+                        isRecording = false,
+                        isTranscribing = false
+                    )
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to restore persistent capture notification", e)
+                }
             }
         }
 
-        // Restore floating overlay toggle if enabled AND permission is still granted.
+        // Restore floating edge handle if enabled AND permission is still granted.
         if (prefs.getBoolean(WorkScheduler.PREF_FLOATING_BUBBLE, false) &&
             Settings.canDrawOverlays(context)
         ) {
             try {
                 FloatingCaptureService.start(context)
+                HandleWatchdogWorker.schedule(context)
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to restore floating bubble after $action", e)
+                Log.w(TAG, "Failed to restore edge handle after $action", e)
             }
         }
     }
 
     companion object {
-        private const val TAG = "LocalEchoRecovery"
+        private const val TAG = "SadaaRecovery"
+        const val ACTION_RESTART_HANDLE = "com.localecho.app.ACTION_RESTART_HANDLE"
     }
 }
