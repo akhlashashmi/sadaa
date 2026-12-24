@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD 11)
 
-set(WHISPER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/whisper.cpp")
+set(WHISPER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../native/third_party/whisper.cpp")
 
 # Minimal, deterministic CPU-only static build for Android AAB size budget (<25MB).
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)

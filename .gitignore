@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Desktop prebuilt STT binaries & C++ test build outputs
+native/third_party/sherpa-onnx/linux-x64/
+native/third_party/sherpa-onnx/win-x64/
+native/sada_core/build/
+
