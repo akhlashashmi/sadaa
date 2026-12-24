@@ -76,9 +76,12 @@ class SettingsController extends _$SettingsController {
     await ref.read(settingsRepositoryProvider).setThemeMode(mode);
   }
 
-  /// Generates a streaming `.zip` backup (with optional downloaded model weights)
-  /// inside a background isolate and opens the OS share sheet.
-  Future<String?> exportBackupZip({bool includeModels = false}) async {
+  /// Generates a streaming `.zip` backup (with optional audio recordings and
+  /// downloaded model weights) inside a background isolate.
+  Future<String?> exportBackupZip({
+    bool includeAudio = false,
+    bool includeModels = false,
+  }) async {
     if (state) return null;
     state = true;
     try {
@@ -149,18 +152,21 @@ class SettingsController extends _$SettingsController {
           .first;
       final zipPath = p.join(backupDir.path, 'sadaa_backup_$stamp.zip');
 
-      // Execute streaming ZIP creation off the main UI isolate.
       final summary = await Isolate.run(
         () => ExportBackupUseCase.encodeBackupZipToFile(
           outputZipPath: zipPath,
           serializedRecordings: serialized,
           modelBundles: modelBundles,
+          includeAudio: includeAudio,
         ),
       );
 
       final parts = <String>[];
       if (summary.recordingCount > 0) {
         parts.add('${summary.recordingCount} transcript(s)');
+      }
+      if (summary.audioCount > 0) {
+        parts.add('${summary.audioCount} audio file(s)');
       }
       if (summary.modelCount > 0) {
         parts.add('${summary.modelCount} model(s)');
@@ -174,7 +180,7 @@ class SettingsController extends _$SettingsController {
         return switch (saveRes) {
           Success(:final value) => value == null
               ? null
-              : 'Saved backup (${parts.join(' and ')}) to $value',
+              : 'Saved backup (${parts.join(', ')}) to $value',
           Failure(:final error) => error.message,
         };
       }
@@ -182,7 +188,7 @@ class SettingsController extends _$SettingsController {
       await Share.shareXFiles(
         [XFile(summary.zipPath, mimeType: 'application/zip')],
         subject: 'Sadaa Offline Backup ($stamp)',
-        text: 'Exported ${parts.join(' and ')}.',
+        text: 'Exported ${parts.join(', ')}.',
       );
       return null;
     } catch (e) {
@@ -192,8 +198,9 @@ class SettingsController extends _$SettingsController {
     }
   }
 
-  /// Opens the native Android document picker, restores transcripts (idempotent
-  /// upsert + FTS5 re-index) and extracts any bundled model weights offline.
+  /// Opens the native document picker, restores transcripts (idempotent upsert +
+  /// FTS5 re-index), extracts bundled audio files into `recordings/` with path
+  /// remapping, extracts bundled model weights offline, and auto-resumes pending jobs.
   Future<({bool isError, String message})?> importBackupZip() async {
     if (state) return null;
     state = true;
@@ -213,12 +220,15 @@ class SettingsController extends _$SettingsController {
 
       final supportDir = await getApplicationSupportDirectory();
       final modelsDir = p.join(supportDir.path, AppConstants.modelsSubdirectory);
+      final recordingsDir =
+          p.join(supportDir.path, AppConstants.recordingsSubdirectory);
       final zipPathForIsolate = tempZipPath;
 
       final summary = await Isolate.run(
         () => ExportBackupUseCase.importBackupZipFromFile(
           zipPath: zipPathForIsolate,
           modelsTargetDir: modelsDir,
+          audioTargetDir: recordingsDir,
         ),
       );
 
@@ -236,17 +246,35 @@ class SettingsController extends _$SettingsController {
           final tags = rawTags is List
               ? rawTags.whereType<String>().toList(growable: false)
               : const <String>[];
+
+          // Remap audio path to the extracted file on this device/package ID.
+          final archiveAudioKey = raw['audioArchivePath'] as String?;
+          final rawAudioPath = raw['audioPath'] as String? ?? '';
+          var resolvedAudioPath = rawAudioPath;
+          if (archiveAudioKey != null &&
+              summary.audioPathsByArchivePath.containsKey(archiveAudioKey)) {
+            resolvedAudioPath = summary.audioPathsByArchivePath[archiveAudioKey]!;
+          } else if (rawAudioPath.isNotEmpty && !File(rawAudioPath).existsSync()) {
+            final localFallback = p.join(recordingsDir, p.basename(rawAudioPath));
+            if (File(localFallback).existsSync()) {
+              resolvedAudioPath = localFallback;
+            }
+          }
+
+          final rawState =
+              RecordingState.fromString(raw['state'] as String? ?? 'completed');
+          final safeState =
+              rawState == RecordingState.transcribing ? RecordingState.queued : rawState;
+
           entities.add(
             Recording(
               id: id,
-              audioPath: raw['audioPath'] as String? ?? '',
+              audioPath: resolvedAudioPath,
               durationMs: (raw['durationMs'] as num?)?.toInt() ?? 0,
               fileSizeBytes: (raw['fileSizeBytes'] as num?)?.toInt() ?? 0,
               createdAt: createdAt,
               updatedAt: updatedAt,
-              state: RecordingState.fromString(
-                raw['state'] as String? ?? 'completed',
-              ),
+              state: safeState,
               modelId: raw['modelId'] as String?,
               transcriptText: raw['transcriptText'] as String?,
               primaryTag: raw['primaryTag'] as String?,
@@ -278,7 +306,6 @@ class SettingsController extends _$SettingsController {
         restoredModels = summary.modelIds.isNotEmpty
             ? summary.modelIds.length
             : 1;
-        // Sync active model path into native SharedPreferences if auto-activated.
         final active = (await modelRepo.getActiveModel()).valueOrNull;
         if (active?.localPath != null) {
           await ref.read(nativeBridgeProvider).syncNativeConfig(
@@ -291,16 +318,26 @@ class SettingsController extends _$SettingsController {
       ref.invalidate(recordingsStreamProvider);
       ref.invalidate(recordingsTotalCountProvider);
 
+      // Re-enqueue any imported queued recordings that have valid local audio.
+      await ref
+          .read(captureControllerProvider.notifier)
+          .reconcileAndKickPending();
+
       final parts = <String>[];
       if (importedCount > 0) {
         parts.add('$importedCount transcript${importedCount == 1 ? '' : 's'}');
+      }
+      if (summary.extractedAudioFiles > 0) {
+        parts.add(
+          '${summary.extractedAudioFiles} audio file${summary.extractedAudioFiles == 1 ? '' : 's'}',
+        );
       }
       if (restoredModels > 0) {
         parts.add('$restoredModels model${restoredModels == 1 ? '' : 's'}');
       }
       return (
         isError: false,
-        message: 'Imported ${parts.join(' and ')}.',
+        message: 'Imported ${parts.join(', ')}.',
       );
     } on FormatException catch (e) {
       return (isError: true, message: e.message);

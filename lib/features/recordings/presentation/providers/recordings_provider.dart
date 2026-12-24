@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:permission_handler/permission_handler.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -42,7 +43,6 @@ class SelectedTagFilter extends _$SelectedTagFilter {
 class RecordingsPageLimit extends _$RecordingsPageLimit {
   @override
   int build() {
-    // Automatically reset pagination window when the active filter changes.
     ref.watch(selectedTagFilterProvider);
     return kRecordingsPageSize;
   }
@@ -86,6 +86,10 @@ class CaptureUiState {
   final int elapsedMs;
   final double amplitude;
   final String? statusMessage;
+  final String? transcribingRecordingId;
+  final int transcribingChunk;
+  final int transcribingTotalChunks;
+  final int transcribingPercent;
 
   const CaptureUiState({
     this.isRecording = false,
@@ -94,6 +98,10 @@ class CaptureUiState {
     this.elapsedMs = 0,
     this.amplitude = 0,
     this.statusMessage,
+    this.transcribingRecordingId,
+    this.transcribingChunk = 0,
+    this.transcribingTotalChunks = 0,
+    this.transcribingPercent = 0,
   });
 
   CaptureUiState copyWith({
@@ -105,6 +113,11 @@ class CaptureUiState {
     double? amplitude,
     String? statusMessage,
     bool clearMessage = false,
+    String? transcribingRecordingId,
+    bool clearTranscribing = false,
+    int? transcribingChunk,
+    int? transcribingTotalChunks,
+    int? transcribingPercent,
   }) {
     return CaptureUiState(
       isRecording: isRecording ?? this.isRecording,
@@ -115,6 +128,17 @@ class CaptureUiState {
       elapsedMs: elapsedMs ?? this.elapsedMs,
       amplitude: amplitude ?? this.amplitude,
       statusMessage: clearMessage ? null : (statusMessage ?? this.statusMessage),
+      transcribingRecordingId: clearTranscribing
+          ? null
+          : (transcribingRecordingId ?? this.transcribingRecordingId),
+      transcribingChunk:
+          clearTranscribing ? 0 : (transcribingChunk ?? this.transcribingChunk),
+      transcribingTotalChunks: clearTranscribing
+          ? 0
+          : (transcribingTotalChunks ?? this.transcribingTotalChunks),
+      transcribingPercent: clearTranscribing
+          ? 0
+          : (transcribingPercent ?? this.transcribingPercent),
     );
   }
 }
@@ -123,6 +147,7 @@ class CaptureUiState {
 class CaptureController extends _$CaptureController {
   StreamSubscription<dynamic>? _eventSub;
   bool _isDraining = false;
+  bool _isReconciling = false;
 
   @override
   CaptureUiState build() {
@@ -155,7 +180,17 @@ class CaptureController extends _$CaptureController {
             statusMessage: 'Saved & queued for offline transcription.',
           );
           unawaited(drainNativeQueue());
+        case 'transcription_progress':
+          state = state.copyWith(
+            transcribingRecordingId: event.recordingId,
+            transcribingChunk: event.chunkIndex ?? 0,
+            transcribingTotalChunks: event.totalChunks ?? 0,
+            transcribingPercent: event.percent ?? 0,
+          );
         case 'transcription_updated':
+          if (event.recordingId == state.transcribingRecordingId) {
+            unawaited(_refreshTranscribingStatus());
+          }
           unawaited(drainNativeQueue());
         case 'capture_aborted':
           state = state.copyWith(
@@ -180,9 +215,9 @@ class CaptureController extends _$CaptureController {
       _eventSub?.cancel();
     });
 
-    // Hydrate capture status and drain any background widget/worker spool events.
     unawaited(_syncInitialCapturingState());
-    unawaited(drainNativeQueue());
+    unawaited(_refreshTranscribingStatus());
+    unawaited(drainNativeQueue().then((_) => reconcileAndKickPending()));
     return const CaptureUiState();
   }
 
@@ -190,6 +225,20 @@ class CaptureController extends _$CaptureController {
     final result = await ref.read(nativeBridgeProvider).isCapturing();
     if (result.valueOrNull == true) {
       state = state.copyWith(isRecording: true);
+    }
+  }
+
+  Future<void> _refreshTranscribingStatus() async {
+    final st = await ref.read(nativeBridgeProvider).getTranscriptionStatus();
+    if (st.isTranscribing) {
+      state = state.copyWith(
+        transcribingRecordingId: st.recordingId,
+        transcribingChunk: st.chunkIndex,
+        transcribingTotalChunks: st.totalChunks,
+        transcribingPercent: st.percent,
+      );
+    } else if (state.transcribingRecordingId != null) {
+      state = state.copyWith(clearTranscribing: true);
     }
   }
 
@@ -207,7 +256,6 @@ class CaptureController extends _$CaptureController {
 
       final repo = ref.read(recordingRepositoryProvider);
 
-      // Apply pending first, then newer completed/transcribing updates overriding them.
       final merged = <String, Recording>{};
       for (final item in snapshot.pending) {
         final rec = _spoolToRecording(item);
@@ -217,6 +265,7 @@ class CaptureController extends _$CaptureController {
       for (final item in snapshot.completed) {
         final rec = _spoolToRecording(item);
         merged[rec.id] = rec;
+        // Ack terminal or updated states; pending_queue protects active jobs until terminal.
         ackIds.add(item.id);
       }
 
@@ -233,6 +282,67 @@ class CaptureController extends _$CaptureController {
     } finally {
       _isDraining = false;
     }
+  }
+
+  /// Guarantees no recording is left silently stuck in `transcribing` or forgotten
+  /// in `queued` if the OS killed a prior worker/service mid-run.
+  Future<void> reconcileAndKickPending() async {
+    if (_isReconciling) return;
+    _isReconciling = true;
+    try {
+      final bridge = ref.read(nativeBridgeProvider);
+      final status = await bridge.getTranscriptionStatus();
+      await _refreshTranscribingStatus();
+      if (status.isTranscribing) {
+        return;
+      }
+
+      final repo = ref.read(recordingRepositoryProvider);
+      final allRes = await repo.getAllRecordings();
+      final all = allRes.valueOrNull ?? const <Recording>[];
+
+      final toRequeue = all.where((r) {
+        if (r.state != RecordingState.transcribing &&
+            r.state != RecordingState.queued) {
+          return false;
+        }
+        if (r.audioPath.isEmpty) return false;
+        return File(r.audioPath).existsSync();
+      }).toList(growable: false);
+
+      if (toRequeue.isEmpty) return;
+
+      final active = (await ref.read(modelRepositoryProvider).getActiveModel())
+          .valueOrNull;
+      final rec = await ref.read(optimalModelRecommendationProvider.future);
+      final settings = await ref.read(settingsRepositoryProvider).loadSettings();
+      final threads =
+          settings.valueOrNull?.overrideThreads ?? rec.recommendedThreads;
+
+      for (final item in toRequeue) {
+        if (item.state == RecordingState.transcribing) {
+          await repo.queueForRetranscription(item.id);
+        }
+        await bridge.enqueueRecordingJob(
+          id: item.id,
+          audioPath: item.audioPath,
+          durationMs: item.durationMs,
+          fileSizeBytes: item.fileSizeBytes,
+          createdAtMs: item.createdAt.millisecondsSinceEpoch,
+          modelPath: active?.localPath ?? '',
+          engineType: active?.engine.nativeKey ?? '',
+          threads: threads,
+        );
+      }
+    } catch (_) {
+    } finally {
+      _isReconciling = false;
+    }
+  }
+
+  Future<void> cancelActiveTranscription() async {
+    await ref.read(nativeBridgeProvider).cancelTranscription();
+    state = state.copyWith(clearTranscribing: true);
   }
 
   Recording _spoolToRecording(SpoolRecordingEvent event) {
@@ -274,7 +384,6 @@ class CaptureController extends _$CaptureController {
         return msg;
       }
 
-      // Request notification permission on Android 13+ gracefully (non-blocking).
       final notifStatus = await Permission.notification.status;
       if (notifStatus.isDenied) {
         await Permission.notification.request();
@@ -350,7 +459,7 @@ class CaptureController extends _$CaptureController {
     final active = (await ref.read(modelRepositoryProvider).getActiveModel())
         .valueOrNull;
     if (active == null || active.localPath == null) {
-      return 'Queued. Download a Whisper model in Models to start transcription.';
+      return 'Queued. Download a speech model in Models to start transcription.';
     }
 
     final rec = await ref.read(optimalModelRecommendationProvider.future);

@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/constants/app_constants.dart';
 import '../../../../models/presentation/providers/model_manager_provider.dart';
+import '../../../../recordings/presentation/providers/recordings_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/settings_components.dart';
 
@@ -16,6 +19,7 @@ class BackupPrivacySettingsPage extends ConsumerStatefulWidget {
 
 class _BackupPrivacySettingsPageState
     extends ConsumerState<BackupPrivacySettingsPage> {
+  bool _includeAudio = false;
   bool _includeModels = false;
 
   String _formatTotalSize(int bytes) {
@@ -23,7 +27,7 @@ class _BackupPrivacySettingsPageState
     if (mb >= 1024) {
       return '${(mb / 1024).toStringAsFixed(1)} GB';
     }
-    return '${mb.toStringAsFixed(0)} MB';
+    return '${mb.toStringAsFixed(mb < 10 ? 1 : 0)} MB';
   }
 
   @override
@@ -35,7 +39,24 @@ class _BackupPrivacySettingsPageState
     final totalModelBytes =
         downloadedModels.fold<int>(0, (sum, m) => sum + m.sizeBytes);
     final hasModels = downloadedModels.isNotEmpty;
-    final includeChecked = hasModels && _includeModels;
+    final includeModelsChecked = hasModels && _includeModels;
+
+    final recordings = ref.watch(recordingsStreamProvider).value ?? const [];
+    var existingAudioCount = 0;
+    var existingAudioBytes = 0;
+    for (final r in recordings) {
+      if (r.audioPath.isEmpty) continue;
+      final f = File(r.audioPath);
+      if (f.existsSync()) {
+        final len = f.lengthSync();
+        if (len > 0) {
+          existingAudioCount++;
+          existingAudioBytes += len;
+        }
+      }
+    }
+    final hasAudio = existingAudioCount > 0;
+    final includeAudioChecked = hasAudio && _includeAudio;
 
     return SettingsSubpageScaffold(
       title: 'Backup, Privacy & About',
@@ -43,27 +64,39 @@ class _BackupPrivacySettingsPageState
         SettingsGroupCard(
           header: 'Offline Backup',
           footer:
-              'Archives stream in a background isolate so large models never freeze or overload memory.',
+              'Archives stream in a background isolate so audio files and large models never overload memory.',
           children: [
+            SettingsCheckboxTile(
+              title: 'Include audio',
+              subtitle: hasAudio
+                  ? 'Add $existingAudioCount audio file${existingAudioCount == 1 ? '' : 's'} · ${_formatTotalSize(existingAudioBytes)}.'
+                  : 'No audio files saved yet.',
+              value: includeAudioChecked,
+              enabled: hasAudio && !isBusy,
+              onChanged: (v) => setState(() => _includeAudio = v),
+            ),
             SettingsCheckboxTile(
               title: 'Include models',
               subtitle: hasModels
                   ? 'Add ${downloadedModels.length} model${downloadedModels.length == 1 ? '' : 's'} · ${_formatTotalSize(totalModelBytes)}.'
                   : 'No models downloaded yet.',
-              value: includeChecked,
+              value: includeModelsChecked,
               enabled: hasModels && !isBusy,
               onChanged: (v) => setState(() => _includeModels = v),
             ),
             SettingsActionTile(
               title: 'Export backup',
-              subtitle: 'Save transcripts as a ZIP.',
+              subtitle: 'Save archive as a ZIP file.',
               actionLabel: isBusy ? 'Wait…' : 'Export',
               onPressed: isBusy
                   ? null
                   : () async {
                       final err = await ref
                           .read(settingsControllerProvider.notifier)
-                          .exportBackupZip(includeModels: includeChecked);
+                          .exportBackupZip(
+                            includeAudio: includeAudioChecked,
+                            includeModels: includeModelsChecked,
+                          );
                       if (err != null && context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(err)),
@@ -73,7 +106,7 @@ class _BackupPrivacySettingsPageState
             ),
             SettingsActionTile(
               title: 'Import backup',
-              subtitle: 'Restore transcripts & models.',
+              subtitle: 'Restore notes, audio & models.',
               actionLabel: isBusy ? 'Wait…' : 'Import',
               onPressed: isBusy
                   ? null

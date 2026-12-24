@@ -52,7 +52,8 @@ class _AppShellState extends ConsumerState<_AppShell> {
     super.initState();
     _lifecycleListener = AppLifecycleListener(
       onResume: () {
-        ref.read(captureControllerProvider.notifier).drainNativeQueue();
+        final ctrl = ref.read(captureControllerProvider.notifier);
+        ctrl.drainNativeQueue().then((_) => ctrl.reconcileAndKickPending());
       },
     );
   }

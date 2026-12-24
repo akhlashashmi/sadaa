@@ -258,15 +258,19 @@ void main() {
         await onnxEnc.writeAsBytes([1, 2, 3, 4, 5, 6], flush: true);
         await onnxTok.writeAsString('a 0\nb 1\n', flush: true);
 
+        final sampleAudioFile = File('${tempDir.path}/raw_rec-backup-1.m4a');
+        final sampleAudioBytes = List<int>.generate(512, (i) => (i * 7) % 256);
+        await sampleAudioFile.writeAsBytes(sampleAudioBytes, flush: true);
+
         final outZip = '${tempDir.path}/sada_v2.zip';
         final exportSummary = ExportBackupUseCase.encodeBackupZipToFile(
           outputZipPath: outZip,
           serializedRecordings: [
             {
               'id': 'rec-backup-1',
-              'audioPath': '/tmp/rec1.wav',
+              'audioPath': sampleAudioFile.path,
               'durationMs': 4200,
-              'fileSizeBytes': 134444,
+              'fileSizeBytes': sampleAudioBytes.length,
               'createdAt': '2026-12-23T10:00:00.000Z',
               'updatedAt': '2026-12-23T10:00:05.000Z',
               'state': 'completed',
@@ -294,20 +298,32 @@ void main() {
               'relativeFiles': ['encoder.ort', 'tokens.txt'],
             },
           ],
+          includeAudio: true,
         );
 
         expect(exportSummary.recordingCount, 1);
+        expect(exportSummary.audioCount, 1);
         expect(exportSummary.modelCount, 2);
         expect(File(outZip).existsSync(), isTrue);
 
         final restoreModelsDir = '${tempDir.path}/restored_models';
+        final restoreAudioDir = '${tempDir.path}/restored_audio';
         final importSummary = ExportBackupUseCase.importBackupZipFromFile(
           zipPath: outZip,
           modelsTargetDir: restoreModelsDir,
+          audioTargetDir: restoreAudioDir,
         );
 
         expect(importSummary.recordings, hasLength(1));
         expect(importSummary.recordings.first['id'], 'rec-backup-1');
+        expect(importSummary.extractedAudioFiles, 1);
+        final audioArchiveKey =
+            importSummary.recordings.first['audioArchivePath'] as String?;
+        expect(audioArchiveKey, 'audio/rec-backup-1.m4a');
+        final restoredAudioPath =
+            importSummary.audioPathsByArchivePath[audioArchiveKey!];
+        expect(restoredAudioPath, isNotNull);
+        expect(await File(restoredAudioPath!).readAsBytes(), sampleAudioBytes);
         expect(importSummary.extractedModelFiles, 3);
         expect(importSummary.modelIds, containsAll(['tiny-q5_1', 'moonshine-test']));
         expect(

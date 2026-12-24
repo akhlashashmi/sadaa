@@ -381,7 +381,7 @@ abstract final class SettingsRegistry {
       sectionId: SettingSectionId.backup,
       sectionLabel: 'BACKUP & EXPORT',
       title: 'Export backup',
-      subtitle: 'Save transcripts & models as ZIP.',
+      subtitle: 'Save notes, audio & models as ZIP.',
       keywords: [
         'backup',
         'export',
@@ -390,6 +390,9 @@ abstract final class SettingsRegistry {
         'json',
         'markdown',
         'md',
+        'audio',
+        'm4a',
+        'wav',
         'models',
         'include',
         'share',

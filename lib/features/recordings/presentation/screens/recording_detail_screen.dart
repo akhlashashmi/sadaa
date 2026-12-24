@@ -11,6 +11,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../hardware/presentation/providers/hardware_provider.dart';
 import '../../domain/entities/recording.dart';
+import '../../domain/entities/recording_state.dart';
 import '../providers/recordings_provider.dart';
 import '../widgets/recording_card.dart';
 
@@ -222,6 +223,94 @@ class _RecordingDetailScreenState extends ConsumerState<RecordingDetailScreen> {
                   AppTheme.space4,
                 ),
                 children: [
+              if (recording.state == RecordingState.transcribing) ...[
+                Consumer(
+                  builder: (context, ref, _) {
+                    final cap = ref.watch(captureControllerProvider);
+                    final matches = cap.transcribingRecordingId == recording.id &&
+                        cap.transcribingTotalChunks > 0;
+                    final label = matches
+                        ? 'Transcribing part ${cap.transcribingChunk}/${cap.transcribingTotalChunks} (${cap.transcribingPercent}%)'
+                        : 'Preparing offline transcription…';
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      label,
+                                      style: TextStyle(
+                                        color: palette.textPrimary,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => ref
+                                        .read(captureControllerProvider.notifier)
+                                        .cancelActiveTranscription(),
+                                    style: TextButton.styleFrom(
+                                      minimumSize: Size.zero,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: const Text('Pause'),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              LinearProgressIndicator(
+                                value: matches
+                                    ? (cap.transcribingPercent / 100.0)
+                                        .clamp(0.0, 1.0)
+                                    : null,
+                                minHeight: 3,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ] else if (recording.lastError != null &&
+                  recording.lastError!.trim().isNotEmpty &&
+                  recording.state != RecordingState.completed) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Text(
+                        recording.lastError!.trim(),
+                        style: TextStyle(
+                          color: palette.textSecondary,
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               // Editorial Transcript Card
               Card(
                 child: Padding(
@@ -311,10 +400,57 @@ class _RecordingDetailScreenState extends ConsumerState<RecordingDetailScreen> {
                     _CircularActionButton(
                       icon: Icons.ios_share_rounded,
                       label: 'Share',
-                      onTap: () => Share.share(
-                        recording.toMarkdown(),
-                        subject: 'Sadaa Transcript',
-                      ),
+                      onTap: () {
+                        if (!audioExists) {
+                          Share.share(
+                            recording.toMarkdown(),
+                            subject: 'Sadaa Transcript',
+                          );
+                          return;
+                        }
+                        showModalBottomSheet<void>(
+                          context: context,
+                          builder: (sheetCtx) => SafeArea(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ListTile(
+                                  leading: const Icon(Icons.description_outlined),
+                                  title: const Text('Share transcript'),
+                                  onTap: () {
+                                    Navigator.of(sheetCtx).pop();
+                                    Share.share(
+                                      recording.toMarkdown(),
+                                      subject: 'Sadaa Transcript',
+                                    );
+                                  },
+                                ),
+                                ListTile(
+                                  leading: const Icon(Icons.audio_file_outlined),
+                                  title: const Text('Share audio file'),
+                                  onTap: () {
+                                    Navigator.of(sheetCtx).pop();
+                                    final isM4a = recording.audioPath
+                                        .toLowerCase()
+                                        .endsWith('.m4a');
+                                    Share.shareXFiles(
+                                      [
+                                        XFile(
+                                          recording.audioPath,
+                                          mimeType: isM4a
+                                              ? 'audio/mp4'
+                                              : 'audio/wav',
+                                        ),
+                                      ],
+                                      subject: 'Sadaa Audio',
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     _CircularActionButton(
                       icon: recording.isPinned

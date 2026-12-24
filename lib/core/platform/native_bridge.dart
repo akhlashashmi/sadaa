@@ -99,6 +99,36 @@ class QueueDrainSnapshot {
   });
 }
 
+class TranscriptionProgressStatus {
+  final bool isTranscribing;
+  final String? recordingId;
+  final int chunkIndex;
+  final int totalChunks;
+  final int percent;
+  final int lastProgressMs;
+
+  const TranscriptionProgressStatus({
+    this.isTranscribing = false,
+    this.recordingId,
+    this.chunkIndex = 0,
+    this.totalChunks = 0,
+    this.percent = 0,
+    this.lastProgressMs = 0,
+  });
+
+  factory TranscriptionProgressStatus.fromMap(Map<dynamic, dynamic>? map) {
+    if (map == null) return const TranscriptionProgressStatus();
+    return TranscriptionProgressStatus(
+      isTranscribing: map['isTranscribing'] as bool? ?? false,
+      recordingId: map['recordingId'] as String?,
+      chunkIndex: (map['chunkIndex'] as num?)?.toInt() ?? 0,
+      totalChunks: (map['totalChunks'] as num?)?.toInt() ?? 0,
+      percent: (map['percent'] as num?)?.toInt() ?? 0,
+      lastProgressMs: (map['lastProgressMs'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 /// Event emitted over `com.localecho.app/capture_events` by native Android services.
 class NativeCaptureEvent {
   final String type;
@@ -109,6 +139,9 @@ class NativeCaptureEvent {
   final int? createdAtMs;
   final double? amplitude;
   final int? positionMs;
+  final int? chunkIndex;
+  final int? totalChunks;
+  final int? percent;
   final String? message;
 
   const NativeCaptureEvent({
@@ -120,6 +153,9 @@ class NativeCaptureEvent {
     this.createdAtMs,
     this.amplitude,
     this.positionMs,
+    this.chunkIndex,
+    this.totalChunks,
+    this.percent,
     this.message,
   });
 
@@ -133,6 +169,9 @@ class NativeCaptureEvent {
       createdAtMs: (map['createdAt'] as num?)?.toInt(),
       amplitude: (map['amplitude'] as num?)?.toDouble(),
       positionMs: (map['positionMs'] as num?)?.toInt(),
+      chunkIndex: (map['chunkIndex'] as num?)?.toInt(),
+      totalChunks: (map['totalChunks'] as num?)?.toInt(),
+      percent: (map['percent'] as num?)?.toInt(),
       message: map['message'] as String?,
     );
   }
@@ -368,6 +407,23 @@ class NativeBridge {
     } catch (_) {
       // Non-fatal if native plugin is unavailable (e.g. unit tests).
     }
+  }
+
+  Future<TranscriptionProgressStatus> getTranscriptionStatus() async {
+    try {
+      final raw = await _methodChannel.invokeMapMethod<String, dynamic>(
+        'getTranscriptionStatus',
+      );
+      return TranscriptionProgressStatus.fromMap(raw);
+    } catch (_) {
+      return const TranscriptionProgressStatus();
+    }
+  }
+
+  Future<void> cancelTranscription() async {
+    try {
+      await _methodChannel.invokeMethod<void>('cancelTranscription');
+    } catch (_) {}
   }
 
   Future<Map<String, bool>> getQuickCaptureStatus() async {
