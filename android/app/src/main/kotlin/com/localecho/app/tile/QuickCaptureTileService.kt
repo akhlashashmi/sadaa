@@ -49,7 +49,7 @@ class QuickCaptureTileService : TileService() {
         if (!hasMic) {
             Toast.makeText(
                 applicationContext,
-                "Grant microphone permission in Sada first.",
+                "Grant microphone permission in Sadaa first.",
                 Toast.LENGTH_SHORT
             ).show()
             launchAndCollapse(
@@ -129,7 +129,7 @@ class QuickCaptureTileService : TileService() {
 
     private fun applyVisualState(tile: Tile, recording: Boolean, transcribing: Boolean) {
         tile.state = if (recording) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = if (recording) "Stop Sada" else "Sada"
+        tile.label = if (recording) "Stop Sadaa" else "Sadaa"
         tile.icon = Icon.createWithResource(
             this,
             if (recording) R.drawable.ic_stop_notification else R.drawable.ic_mic_notification

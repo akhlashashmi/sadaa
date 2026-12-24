@@ -245,7 +245,7 @@ void main() {
   group('Streaming v2 Backup Export & Import', () {
     test('exports transcripts and single/multi-file models and restores cleanly',
         () async {
-      final tempDir = await Directory.systemTemp.createTemp('sada_backup_test_');
+      final tempDir = await Directory.systemTemp.createTemp('sadaa_backup_test_');
       try {
         final singleModelFile = File('${tempDir.path}/ggml-tiny.bin');
         final singleBytes = List<int>.generate(2048, (i) => i % 256);

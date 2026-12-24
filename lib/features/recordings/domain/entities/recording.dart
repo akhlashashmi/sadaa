@@ -55,7 +55,7 @@ class Recording {
   /// Renders a clean Markdown document suitable for copy/share or `.zip` export.
   String toMarkdown() {
     final buffer = StringBuffer()
-      ..writeln('# Sada Recording')
+      ..writeln('# Sadaa Recording')
       ..writeln()
       ..writeln('- **ID:** `$id`')
       ..writeln('- **Created:** ${createdAt.toIso8601String()}')

@@ -1,4 +1,4 @@
-/// Pure Dart declarative registry defining every settings section and item in Sada.
+/// Pure Dart declarative registry defining every settings section and item in Sadaa.
 ///
 /// Adding a new setting anywhere in the app only requires registering its
 /// [SettingItemDescriptor] here — it immediately becomes discoverable via
@@ -283,7 +283,7 @@ abstract final class SettingsRegistry {
       sectionId: SettingSectionId.quickCapture,
       sectionLabel: 'QUICK CAPTURE',
       title: 'Background reliability',
-      subtitle: 'Set Sada to Unrestricted battery usage.',
+      subtitle: 'Set Sadaa to Unrestricted battery usage.',
       mobileOnly: true,
       keywords: [
         'battery',
@@ -436,7 +436,7 @@ abstract final class SettingsRegistry {
       sectionId: SettingSectionId.privacy,
       sectionLabel: 'PRIVACY & SHORTCUTS',
       title: 'Home screen widget',
-      subtitle: 'Long-press home screen, open Widgets, and add Sada.',
+      subtitle: 'Long-press home screen, open Widgets, and add Sadaa.',
       keywords: ['widget', 'home', 'launcher', 'shortcut', '1x1'],
     ),
     SettingItemDescriptor(
@@ -444,7 +444,7 @@ abstract final class SettingsRegistry {
       sectionId: SettingSectionId.privacy,
       sectionLabel: 'PRIVACY & SHORTCUTS',
       title: 'Quick settings tile guide',
-      subtitle: 'Pull down shade, tap Edit, and drag Sada into your tiles.',
+      subtitle: 'Pull down shade, tap Edit, and drag Sadaa into your tiles.',
       keywords: ['tile', 'guide', 'shade', 'control', 'shortcut'],
     ),
     SettingItemDescriptor(
@@ -459,9 +459,9 @@ abstract final class SettingsRegistry {
       id: SettingItemId.aboutApp,
       sectionId: SettingSectionId.privacy,
       sectionLabel: 'PRIVACY & SHORTCUTS',
-      title: 'About Sada',
-      subtitle: 'dev.akhlasahmed.sada · akhlasahmed.dev',
-      keywords: ['about', 'version', 'author', 'website', 'akhlas', 'sada'],
+      title: 'About Sadaa',
+      subtitle: 'dev.akhlasahmed.sadaa · akhlasahmed.dev',
+      keywords: ['about', 'version', 'author', 'website', 'akhlas', 'sadaa', 'sada'],
     ),
 
     // Desktop Quick Capture (Windows / Linux / macOS)

@@ -2,6 +2,6 @@
 <resources>
     <color name="widget_idle_text">#FFFFFF</color>
     <color name="widget_recording_text">#FFFFFF</color>
-    <string name="app_name">Sada</string>
+    <string name="app_name">Sadaa</string>
     <string name="widget_description">One-tap offline voice capture without opening the app</string>
 </resources>

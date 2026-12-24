@@ -199,7 +199,7 @@ class FloatingCaptureService : Service() {
             clipChildren = false
             clipToPadding = false
             isHapticFeedbackEnabled = true
-            contentDescription = "Sada edge handle. Tap or swipe inward to record."
+            contentDescription = "Sadaa edge handle. Tap or swipe inward to record."
             minimumWidth = dp(TOUCH_WIDTH_DP)
             minimumHeight = dp(TOUCH_HEIGHT_DP)
         }
@@ -527,7 +527,7 @@ class FloatingCaptureService : Service() {
                 animatePullBack()
                 Toast.makeText(
                     this,
-                    "Allow microphone permission in Sada first.",
+                    "Allow microphone permission in Sadaa first.",
                     Toast.LENGTH_SHORT
                 ).show()
                 openMainApp()
@@ -1072,7 +1072,7 @@ class FloatingCaptureService : Service() {
     }
 
     companion object {
-        private const val TAG = "SadaEdgeHandle"
+        private const val TAG = "SadaaEdgeHandle"
         const val ACTION_SHOW = "com.localecho.app.ACTION_SHOW_BUBBLE"
         const val ACTION_HIDE = "com.localecho.app.ACTION_HIDE_BUBBLE"
         const val ACTION_SYNC_STATE = "com.localecho.app.ACTION_SYNC_BUBBLE"

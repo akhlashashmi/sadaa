@@ -182,7 +182,7 @@ extension AppPaletteContext on BuildContext {
       Theme.of(this).extension<AppPalette>() ?? AppTheme.darkPalette;
 }
 
-/// Minimalistic monochrome design system for Sada supporting OLED Dark & crisp Light modes.
+/// Minimalistic monochrome design system for Sadaa supporting OLED Dark & crisp Light modes.
 abstract final class AppTheme {
   // Legacy dark constants retained for convenience
   static const Color canvasBackground = Color(0xFF000000);

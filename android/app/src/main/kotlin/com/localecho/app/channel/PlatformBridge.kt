@@ -358,7 +358,7 @@ class PlatformBridge(
                         )
                         sbm?.requestAddTileService(
                             component,
-                            "Sada",
+                            "Sadaa",
                             icon,
                             androidx.core.content.ContextCompat.getMainExecutor(context)
                         ) { status ->

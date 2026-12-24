@@ -738,7 +738,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     rec.hasTranscript
                         ? rec.transcriptText!.trim()
                         : rec.toMarkdown(),
-                    subject: 'Sada Transcript',
+                    subject: 'Sadaa Transcript',
                   ),
                   onRetranscribe: () async {
                     final err = await ref

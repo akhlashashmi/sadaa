@@ -84,7 +84,7 @@ class QuickCaptureWidgetProvider : AppWidgetProvider() {
             )
             views.setTextViewText(
                 R.id.widget_label,
-                if (capturing) "REC" else "SADA"
+                if (capturing) "REC" else "SADAA"
             )
             views.setTextColor(
                 R.id.widget_label,

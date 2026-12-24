@@ -120,7 +120,7 @@ class _QuickCaptureSettingsPageState
         SettingsGroupCard(
           header: 'Global Shortcut',
           footer: isWayland
-              ? 'Wayland session detected. You can also bind "sada --toggle" in your desktop keyboard settings for guaranteed instant capture on any compositor.'
+              ? 'Wayland session detected. You can also bind "sadaa --toggle" in your desktop keyboard settings for guaranteed instant capture on any compositor.'
               : 'Press your shortcut anywhere to start recording, then press again to stop and transcribe offline.',
           children: [
             SettingsActionTile(

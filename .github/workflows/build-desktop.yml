@@ -1,4 +1,4 @@
-name: Build Sada (Desktop & Android)
+name: Build Sadaa (Desktop & Android)
 
 on:
   push:
@@ -77,13 +77,13 @@ jobs:
       - name: Package Linux bundle
         run: |
           tar -C build/linux/x64/release/bundle \
-            -czf sada-linux-x64-release.tar.gz .
+            -czf sadaa-linux-x64-release.tar.gz .
 
       - name: Upload Linux release artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sada-linux-x64-release
-          path: sada-linux-x64-release.tar.gz
+          name: sadaa-linux-x64-release
+          path: sadaa-linux-x64-release.tar.gz
 
   windows-release:
     name: Windows Release Bundle (x64)
@@ -112,13 +112,13 @@ jobs:
         shell: pwsh
         run: |
           Compress-Archive -Path "build/windows/x64/runner/Release/*" `
-            -DestinationPath "sada-windows-x64-release.zip" -Force
+            -DestinationPath "sadaa-windows-x64-release.zip" -Force
 
       - name: Upload Windows release artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sada-windows-x64-release
-          path: sada-windows-x64-release.zip
+          name: sadaa-windows-x64-release
+          path: sadaa-windows-x64-release.zip
 
   android-release:
     name: Android Release APK (arm64-v8a)
@@ -147,5 +147,5 @@ jobs:
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sada-android-arm64-v8a-release
+          name: sadaa-android-arm64-v8a-release
           path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk

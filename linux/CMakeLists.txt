@@ -4,10 +4,10 @@ project(runner LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "sada")
+set(BINARY_NAME "sadaa")
 # The unique GTK application identifier for this application. See:
 # https://wiki.gnome.org/HowDoI/ChooseApplicationID
-set(APPLICATION_ID "dev.akhlasahmed.sada")
+set(APPLICATION_ID "dev.akhlasahmed.sadaa")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -107,13 +107,13 @@ endif()
 
 # Bundle monochrome tray icons and desktop metadata.
 install(FILES
-  "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/sada.png"
-  "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/sada-recording.png"
+  "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/sadaa.png"
+  "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/sadaa-recording.png"
   DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/icons"
   COMPONENT Runtime)
 
 install(FILES
-  "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/dev.akhlasahmed.sada.desktop"
+  "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/dev.akhlasahmed.sadaaa.desktop"
   DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/applications"
   COMPONENT Runtime)
 

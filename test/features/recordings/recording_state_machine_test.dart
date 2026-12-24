@@ -85,7 +85,7 @@ void main() {
       );
 
       final md = rec.toMarkdown();
-      expect(md, contains('# Sada Recording'));
+      expect(md, contains('# Sadaa Recording'));
       expect(md, contains('rec-123'));
       expect(md, contains('4.2s'));
       expect(md, contains('#reminder #shopping'));

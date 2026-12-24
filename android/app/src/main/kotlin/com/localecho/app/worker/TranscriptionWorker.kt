@@ -447,7 +447,7 @@ class TranscriptionWorker(
             NotificationHelper.postTranscriptionFailedNotification(
                 applicationContext,
                 pending.first().optString("id", "pending"),
-                "Download a speech model in Sada to transcribe ${pending.size} queued note(s)."
+                "Download a speech model in Sadaa to transcribe ${pending.size} queued note(s)."
             )
             return Result.success()
         }

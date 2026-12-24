@@ -49,9 +49,9 @@ constexpr UINT kMenuToggle = 1001;
 constexpr UINT kMenuOpen = 1002;
 constexpr UINT kMenuQuit = 1003;
 constexpr wchar_t kRunKeyPath[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr wchar_t kRunValueName[] = L"Sada";
-constexpr wchar_t kPillClassName[] = L"SadaRecordingPillWindow";
-constexpr wchar_t kHotkeyClassName[] = L"SadaHotkeyMessageWindow";
+constexpr wchar_t kRunValueName[] = L"Sadaaa";
+constexpr wchar_t kPillClassName[] = L"SadaaaRecordingPillWindow";
+constexpr wchar_t kHotkeyClassName[] = L"SadaaaHotkeyMessageWindow";
 
 std::wstring Utf8ToWide(const std::string& utf8) {
   if (utf8.empty()) return L"";
@@ -80,7 +80,7 @@ std::string ResolveDataRoot() {
   } else {
     base = fs::temp_directory_path();
   }
-  fs::path root = base / L"dev.akhlasahmed.sada";
+  fs::path root = base / L"dev.akhlasahmed.sadaa";
   std::error_code ec;
   fs::create_directories(root, ec);
   return WideToUtf8(root.wstring());
@@ -333,7 +333,7 @@ struct SadaWindowsBridge::Impl {
           {flutter::EncodableValue("createdAt"), flutter::EncodableValue(created)},
       });
       PostUiTask([this] {
-        UpdateTrayTooltip(L"Sada — Recording…");
+        UpdateTrayTooltip(L"Sadaa — Recording…");
         ShowPill(true);
       });
     };
@@ -362,9 +362,9 @@ struct SadaWindowsBridge::Impl {
           {flutter::EncodableValue("createdAt"), flutter::EncodableValue(r.created_at_ms)},
       });
       PostUiTask([this] {
-        UpdateTrayTooltip(L"Sada — Transcribing…");
+        UpdateTrayTooltip(L"Sadaa — Transcribing…");
         ShowPill(false);
-        ShowBalloon(L"Sada", L"Saved — transcribing offline…");
+        ShowBalloon(L"Sadaaa", L"Saved — transcribing offline…");
       });
     };
 
@@ -374,7 +374,7 @@ struct SadaWindowsBridge::Impl {
           {flutter::EncodableValue("message"), flutter::EncodableValue(reason)},
       });
       PostUiTask([this] {
-        UpdateTrayTooltip(L"Sada — Ready");
+        UpdateTrayTooltip(L"Sadaa — Ready");
         ShowPill(false);
       });
     };
@@ -384,7 +384,7 @@ struct SadaWindowsBridge::Impl {
           {flutter::EncodableValue("type"), flutter::EncodableValue("error")},
           {flutter::EncodableValue("message"), flutter::EncodableValue(err)},
       });
-      PostUiTask([this, err] { ShowBalloon(L"Sada Error", Utf8ToWide(err)); });
+      PostUiTask([this, err] { ShowBalloon(L"Sadaa Error", Utf8ToWide(err)); });
     };
 
     cbs.on_queue_updated = [this](const std::string& id) {
@@ -396,7 +396,7 @@ struct SadaWindowsBridge::Impl {
 
     cbs.on_transcription_completed = [this](const sada_core::SpoolRecord& rec) {
       PostUiTask([this, text = rec.transcript_text] {
-        UpdateTrayTooltip(L"Sada — Ready");
+        UpdateTrayTooltip(L"Sadaa — Ready");
         const auto cfg = controller->config().snapshot();
         if (cfg.auto_copy_on_complete && !text.empty()) {
           CopyUtf16Clipboard(text);
@@ -533,7 +533,7 @@ struct SadaWindowsBridge::Impl {
     tray_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     tray_nid.uCallbackMessage = SadaWindowsBridge::kMsgTray;
     tray_nid.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON));
-    wcscpy_s(tray_nid.szTip, L"Sada — Ready");
+    wcscpy_s(tray_nid.szTip, L"Sadaa — Ready");
     tray_added = Shell_NotifyIconW(NIM_ADD, &tray_nid) == TRUE;
   }
 
@@ -558,7 +558,7 @@ struct SadaWindowsBridge::Impl {
     if (!menu) return;
     const bool rec = controller && controller->is_capturing();
     AppendMenuW(menu, MF_STRING, kMenuToggle, rec ? L"Stop & Transcribe" : L"Start Recording");
-    AppendMenuW(menu, MF_STRING, kMenuOpen, L"Open Sada");
+    AppendMenuW(menu, MF_STRING, kMenuOpen, L"Open Sadaa");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kMenuQuit, L"Quit");
 
@@ -954,7 +954,7 @@ struct SadaWindowsBridge::Impl {
       ofn.nMaxFile = MAX_PATH;
       ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
       if (GetOpenFileNameW(&ofn)) {
-        fs::path tmp_dir = fs::temp_directory_path() / L"sada_imports";
+        fs::path tmp_dir = fs::temp_directory_path() / L"sadaa_imports";
         std::error_code ec;
         fs::create_directories(tmp_dir, ec);
         fs::path dest = tmp_dir / (L"import_" + std::to_wstring(sada_core::now_epoch_ms()) + L".zip");

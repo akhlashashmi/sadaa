@@ -132,7 +132,7 @@ class VoiceCaptureService : Service() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Unable to start foreground microphone service", e)
-            reportFailure("Could not access microphone in background. Open Sada once to grant permission.")
+            reportFailure("Could not access microphone in background. Open Sadaa once to grant permission.")
             stopSelf()
             return
         }
@@ -163,7 +163,7 @@ class VoiceCaptureService : Service() {
             )
         } catch (e: SecurityException) {
             Log.e(TAG, "RECORD_AUDIO permission missing", e)
-            reportFailure("Allow microphone permission in Sada to record.")
+            reportFailure("Allow microphone permission in Sadaa to record.")
             stopSelf()
             return
         } catch (e: Exception) {
@@ -270,7 +270,7 @@ class VoiceCaptureService : Service() {
                     break
                 }
             }
-        }, "Sada-AudioRecord")
+        }, "Sadaa-AudioRecord")
         recordingThread = workerThread
         workerThread.start()
     }
@@ -403,7 +403,7 @@ class VoiceCaptureService : Service() {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,
-                "Sada::CaptureWakeLock"
+                "Sadaa::CaptureWakeLock"
             ).apply {
                 setReferenceCounted(false)
                 acquire(CAPTURE_WAKE_LOCK_TIMEOUT_MS)
@@ -514,7 +514,7 @@ class VoiceCaptureService : Service() {
     }
 
     companion object {
-        private const val TAG = "SadaCapture"
+        private const val TAG = "SadaaCapture"
         private const val MIN_DURATION_MS = 500L
         private const val CHECKPOINT_INTERVAL_MS = 2000L
         private const val CAPTURE_WAKE_LOCK_TIMEOUT_MS = 60L * 60L * 1000L

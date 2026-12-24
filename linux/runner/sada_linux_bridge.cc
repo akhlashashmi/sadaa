@@ -31,7 +31,7 @@ namespace {
 
 constexpr const char* kMethodChannel = "com.localecho.app/native_bridge";
 constexpr const char* kEventChannel = "com.localecho.app/capture_events";
-constexpr const char* kAppId = "dev.akhlasahmed.sada";
+constexpr const char* kAppId = "dev.akhlasahmed.sadaa";
 
 std::atomic<bool> g_x11_grab_error{false};
 
@@ -333,7 +333,7 @@ struct SadaLinuxBridge::Impl {
             auto* s = static_cast<Impl*>(d);
             s->UpdateTrayState(false);
             s->ShowPill(false);
-            s->SendNotification("Sada", "Saved — transcribing offline…");
+            s->SendNotification("Sadaa", "Saved — transcribing offline…");
             return G_SOURCE_REMOVE;
           },
           this);
@@ -412,7 +412,7 @@ struct SadaLinuxBridge::Impl {
     controller = std::make_unique<sada_core::CaptureController>(data_root, std::move(cbs));
     controller->start_background();
 
-    notify_init("Sada");
+    notify_init("Sadaa");
     InitTray();
     CreateRecordingPill();
 
@@ -429,7 +429,7 @@ struct SadaLinuxBridge::Impl {
         APP_INDICATOR_CATEGORY_APPLICATION_STATUS);
     app_indicator_set_icon_theme_path(indicator, icons_dir.c_str());
     app_indicator_set_status(indicator, APP_INDICATOR_STATUS_ACTIVE);
-    app_indicator_set_title(indicator, "Sada");
+    app_indicator_set_title(indicator, "Sadaa");
 
     GtkWidget* menu = gtk_menu_new();
     tray_toggle_item = gtk_menu_item_new_with_label("Start Recording");
@@ -442,7 +442,7 @@ struct SadaLinuxBridge::Impl {
         this);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), tray_toggle_item);
 
-    GtkWidget* open_item = gtk_menu_item_new_with_label("Open Sada");
+    GtkWidget* open_item = gtk_menu_item_new_with_label("Open Sadaa");
     g_signal_connect(
         open_item,
         "activate",
@@ -476,7 +476,7 @@ struct SadaLinuxBridge::Impl {
     app_indicator_set_icon_full(
         indicator,
         recording ? "sada-recording" : "sada",
-        recording ? "Sada Recording" : "Sada Ready");
+        recording ? "Sadaa Recording" : "Sada Ready");
     if (tray_toggle_item) {
       gtk_menu_item_set_label(
           GTK_MENU_ITEM(tray_toggle_item),
@@ -648,7 +648,7 @@ struct SadaLinuxBridge::Impl {
 
     if (display_server == "wayland") {
       hotkey_registered = false;
-      hotkey_error = "Bind \"sada --toggle\" in your Wayland shortcut settings.";
+      hotkey_error = "Bind \"sadaa --toggle\" in your Wayland shortcut settings.";
       out_error.clear();
       return true;
     }
@@ -981,7 +981,7 @@ struct SadaLinuxBridge::Impl {
 
     if (method == "pickBackupZip") {
       GtkFileChooserNative* dlg = gtk_file_chooser_native_new(
-          "Import Sada Backup",
+          "Import Sadaa Backup",
           self->window,
           GTK_FILE_CHOOSER_ACTION_OPEN,
           "Import",
@@ -993,7 +993,7 @@ struct SadaLinuxBridge::Impl {
       if (gtk_native_dialog_run(GTK_NATIVE_DIALOG(dlg)) == GTK_RESPONSE_ACCEPT) {
         gchar* chosen = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dlg));
         if (chosen) {
-          fs::path tmp_dir = fs::path("/tmp/sada_imports");
+          fs::path tmp_dir = fs::path("/tmp/sadaa_imports");
           std::error_code ec;
           fs::create_directories(tmp_dir, ec);
           fs::path copy_dest = tmp_dir / ("import_" + std::to_string(sada_core::now_epoch_ms()) + ".zip");
@@ -1016,7 +1016,7 @@ struct SadaLinuxBridge::Impl {
       const std::string src = get_str("sourcePath");
       const std::string suggested = get_str("suggestedName");
       GtkFileChooserNative* dlg = gtk_file_chooser_native_new(
-          "Save Sada Backup",
+          "Save Sadaa Backup",
           self->window,
           GTK_FILE_CHOOSER_ACTION_SAVE,
           "Save",

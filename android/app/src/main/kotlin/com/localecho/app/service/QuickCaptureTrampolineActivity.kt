@@ -34,7 +34,7 @@ class QuickCaptureTrampolineActivity : Activity() {
         if (!hasMic) {
             Toast.makeText(
                 applicationContext,
-                "Allow microphone permission in Sada to record.",
+                "Allow microphone permission in Sadaa to record.",
                 Toast.LENGTH_SHORT
             ).show()
             val openMain = Intent(this, MainActivity::class.java).apply {
@@ -55,11 +55,11 @@ class QuickCaptureTrampolineActivity : Activity() {
             Log.e(TAG, "Failed launching VoiceCaptureService from trampoline", e)
             NotificationHelper.postCaptureErrorNotification(
                 applicationContext,
-                "Could not start microphone. Open Sada and check permissions."
+                "Could not start microphone. Open Sadaa and check permissions."
             )
             Toast.makeText(
                 applicationContext,
-                "Could not start recording. Open Sada to check permissions.",
+                "Could not start recording. Open Sadaa to check permissions.",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -83,7 +83,7 @@ class QuickCaptureTrampolineActivity : Activity() {
     }
 
     companion object {
-        private const val TAG = "SadaTrampoline"
+        private const val TAG = "SadaaTrampoline"
         const val EXTRA_CAPTURE_ACTION = "extra_capture_action"
 
         fun createIntent(context: Context, captureAction: String): Intent {

@@ -313,7 +313,7 @@ class _RecordingDetailScreenState extends ConsumerState<RecordingDetailScreen> {
                       label: 'Share',
                       onTap: () => Share.share(
                         recording.toMarkdown(),
-                        subject: 'Sada Transcript',
+                        subject: 'Sadaa Transcript',
                       ),
                     ),
                     _CircularActionButton(

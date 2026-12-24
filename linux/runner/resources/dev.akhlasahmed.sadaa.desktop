@@ -1,14 +1,14 @@
 [Desktop Entry]
 Type=Application
-Name=Sada
+Name=Sadaa
 Comment=100% offline Urdu & English voice-to-action capture
-Exec=sada
-Icon=sada
+Exec=sadaa
+Icon=sadaa
 Terminal=false
 Categories=Utility;Audio;
-StartupWMClass=dev.akhlasahmed.sada
+StartupWMClass=dev.akhlasahmed.sadaa
 Actions=Toggle;
 
 [Desktop Action Toggle]
 Name=Toggle Recording
-Exec=sada --toggle
+Exec=sadaa --toggle

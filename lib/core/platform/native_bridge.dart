@@ -433,7 +433,7 @@ class NativeBridge {
     } catch (_) {}
   }
 
-  /// Opens Android 13+ native dialog to add Sada's Quick Settings tile.
+  /// Opens Android 13+ native dialog to add Sadaa's Quick Settings tile.
   /// Returns 2 (added), 1 (already added), 0 (dismissed), -2 (API < 33), or -1 (unavailable).
   Future<int> requestAddQuickTile() async {
     try {

@@ -1,6 +1,6 @@
 /// Application-wide constants shared across layers and native channels.
 abstract final class AppConstants {
-  static const String appName = 'Sada';
+  static const String appName = 'Sadaa';
   static const String databaseFileName = 'local_echo.sqlite';
   static const String modelsSubdirectory = 'whisper_models';
   static const String backupsSubdirectory = 'backups';

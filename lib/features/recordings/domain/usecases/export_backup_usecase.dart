@@ -64,7 +64,7 @@ class BackupImportSummary {
 }
 
 /// Pure Dart backup/restore engine supporting v1 (`local_echo_backup_v1`) and
-/// v2 (`sada_backup_v2`) streaming ZIP archives with optional offline model weights.
+/// v2 (`sadaa_backup_v2`) streaming ZIP archives with optional offline model weights.
 class ExportBackupUseCase {
   final RecordingRepository _recordingRepository;
 
@@ -85,7 +85,7 @@ class ExportBackupUseCase {
     final archive = Archive();
 
     final indexPayload = jsonEncode({
-      'format': 'sada_backup_v2',
+      'format': 'sadaa_backup_v2',
       'count': serializedItems.length,
       'recordings': serializedItems,
     });
@@ -94,7 +94,7 @@ class ExportBackupUseCase {
       ArchiveFile('recordings.json', indexBytes.length, indexBytes),
     );
 
-    final combinedMarkdown = StringBuffer('# Sada Backup\n\n');
+    final combinedMarkdown = StringBuffer('# Sadaa Backup\n\n');
     for (final item in serializedItems) {
       final id = item['id'] as String;
       final markdown = item['markdown'] as String;
@@ -140,7 +140,7 @@ class ExportBackupUseCase {
       final indexFile = File(p.join(tempWorkDir.path, 'recordings.json'));
       indexFile.writeAsStringSync(
         jsonEncode({
-          'format': 'sada_backup_v2',
+          'format': 'sadaa_backup_v2',
           'count': serializedRecordings.length,
           'modelsCount': modelBundles.length,
           'recordings': serializedRecordings,
@@ -149,7 +149,7 @@ class ExportBackupUseCase {
       encoder.addFileSync(indexFile, 'recordings.json');
 
       // 2. Markdown notes + combined index
-      final combinedMarkdown = StringBuffer('# Sada Backup\n\n');
+      final combinedMarkdown = StringBuffer('# Sadaa Backup\n\n');
       for (final item in serializedRecordings) {
         final id = _safeName(item['id'] as String? ?? 'note');
         final markdown = item['markdown'] as String? ?? '';
@@ -345,7 +345,7 @@ class ExportBackupUseCase {
 
     if (importedRecordings.isEmpty && extractedModelFiles == 0) {
       throw const FormatException(
-        'No Sada transcripts or models found in this ZIP file.',
+        'No Sadaa transcripts or models found in this ZIP file.',
       );
     }
 
@@ -395,7 +395,7 @@ class ExportBackupUseCase {
           .first;
       return Success(
         BackupExportArtifact(
-          fileName: 'sada_backup_$stamp.zip',
+          fileName: 'sadaa_backup_$stamp.zip',
           zipBytes: zipBytes,
           recordingCount: recordings.length,
         ),

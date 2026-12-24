@@ -47,7 +47,7 @@ static void my_application_activate(GApplication* application) {
   self->window = window;
   gtk_window_set_default_size(window, 960, 720);
   gtk_widget_set_size_request(GTK_WIDGET(window), 420, 640);
-  gtk_window_set_title(window, "Sada");
+  gtk_window_set_title(window, "Sadaa");
 
   g_signal_connect(window, "delete-event", G_CALLBACK(on_window_delete_event), self);
 
@@ -74,7 +74,7 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
-// Single-instance CLI handler allowing `sada --toggle` on Wayland & tiling WMs.
+// Single-instance CLI handler allowing `sadaa --toggle` on Wayland & tiling WMs.
 static gint my_application_command_line(GApplication* application,
                                         GApplicationCommandLine* command_line) {
   MyApplication* self = MY_APPLICATION(application);

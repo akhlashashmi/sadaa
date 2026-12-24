@@ -105,7 +105,7 @@ object NotificationHelper {
 
         return NotificationCompat.Builder(context, CHANNEL_CAPTURE)
             .setSmallIcon(R.drawable.ic_mic_notification)
-            .setContentTitle("Sada is recording")
+            .setContentTitle("Sadaa is recording")
             .setContentText("Tap Stop to transcribe immediately offline")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -131,7 +131,7 @@ object NotificationHelper {
 
         return NotificationCompat.Builder(context, CHANNEL_QUICK_CAPTURE)
             .setSmallIcon(R.drawable.ic_mic_notification)
-            .setContentTitle("Sada edge handle active")
+            .setContentTitle("Sadaa edge handle active")
             .setContentText("Tap or swipe inward from the edge handle to record")
             .setOngoing(true)
             .setSilent(true)
@@ -174,7 +174,7 @@ object NotificationHelper {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_QUICK_CAPTURE)
             .setSmallIcon(actionIcon)
-            .setContentTitle("Sada")
+            .setContentTitle("Sadaa")
             .setContentText(subtitle)
             .setOngoing(true)
             .setSilent(true)

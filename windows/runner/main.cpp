@@ -11,9 +11,9 @@
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t* command_line, _In_ int show_command) {
   // Single-instance guard so two processes never fight over the hotkey or SQLite DB.
-  HANDLE mutex = ::CreateMutexW(nullptr, TRUE, L"Local\\SadaSingleInstance_v1");
+  HANDLE mutex = ::CreateMutexW(nullptr, TRUE, L"Local\\SadaaSingleInstance_v1");
   if (mutex != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
-    HWND existing = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Sada");
+    HWND existing = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Sadaaa");
     if (existing != nullptr) {
       const bool toggle = command_line != nullptr &&
                           wcsstr(command_line, L"--toggle") != nullptr;
@@ -40,7 +40,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(40, 40);
   Win32Window::Size size(960, 720);
-  if (!window.Create(L"Sada", origin, size)) {
+  if (!window.Create(L"Sadaaa", origin, size)) {
     if (mutex) ::CloseHandle(mutex);
     return EXIT_FAILURE;
   }

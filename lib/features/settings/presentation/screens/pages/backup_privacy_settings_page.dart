@@ -102,12 +102,12 @@ class _BackupPrivacySettingsPageState
             SettingsInfoRow(
               title: 'Home screen widget',
               description:
-                  'Long-press home screen, open Widgets, and drop Sada onto it.',
+                  'Long-press home screen, open Widgets, and drop Sadaa onto it.',
             ),
             SettingsInfoRow(
               title: 'Quick settings tile',
               description:
-                  'Pull down Quick Settings, tap Edit, and drag Sada into view.',
+                  'Pull down Quick Settings, tap Edit, and drag Sadaa into view.',
             ),
             SettingsInfoRow(
               title: 'One-tap copy',
@@ -122,7 +122,7 @@ class _BackupPrivacySettingsPageState
           children: [
             SettingsInfoRow(
               title: AppConstants.appName,
-              description: 'dev.akhlasahmed.sada · akhlasahmed.dev',
+              description: 'dev.akhlasahmed.sadaa · akhlasahmed.dev',
               value: 'v1.0.0',
               maxLines: 1,
             ),

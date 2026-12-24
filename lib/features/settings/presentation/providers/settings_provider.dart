@@ -147,7 +147,7 @@ class SettingsController extends _$SettingsController {
           .replaceAll(':', '-')
           .split('.')
           .first;
-      final zipPath = p.join(backupDir.path, 'sada_backup_$stamp.zip');
+      final zipPath = p.join(backupDir.path, 'sadaa_backup_$stamp.zip');
 
       // Execute streaming ZIP creation off the main UI isolate.
       final summary = await Isolate.run(
@@ -169,7 +169,7 @@ class SettingsController extends _$SettingsController {
       if (PlatformCapabilities.supportsNativeSaveDialog) {
         final saveRes = await ref.read(nativeBridgeProvider).saveBackupZip(
               sourcePath: summary.zipPath,
-              suggestedName: 'sada_backup_$stamp.zip',
+              suggestedName: 'sadaa_backup_$stamp.zip',
             );
         return switch (saveRes) {
           Success(:final value) => value == null
@@ -181,7 +181,7 @@ class SettingsController extends _$SettingsController {
 
       await Share.shareXFiles(
         [XFile(summary.zipPath, mimeType: 'application/zip')],
-        subject: 'Sada Offline Backup ($stamp)',
+        subject: 'Sadaa Offline Backup ($stamp)',
         text: 'Exported ${parts.join(' and ')}.',
       );
       return null;

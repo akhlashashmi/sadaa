@@ -17,7 +17,7 @@ class CopyTranscriptReceiver : BroadcastReceiver() {
         if (transcript.isEmpty()) return
 
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Sada Transcript", transcript))
+        clipboard.setPrimaryClip(ClipData.newPlainText("Sadaa Transcript", transcript))
         Toast.makeText(context, "Transcript copied", Toast.LENGTH_SHORT).show()
     }
 
