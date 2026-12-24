@@ -595,4 +595,147 @@ class NativeBridge {
       );
     }
   }
+
+  /// Opens native desktop Save File dialog and copies [sourcePath] there.
+  /// Returns saved path or `null` if cancelled.
+  Future<Result<String?, AppFailure>> saveBackupZip({
+    required String sourcePath,
+    required String suggestedName,
+  }) async {
+    try {
+      final path = await _methodChannel.invokeMethod<String>(
+        'saveBackupZip',
+        {'sourcePath': sourcePath, 'suggestedName': suggestedName},
+      );
+      return Success(path);
+    } on PlatformException catch (e) {
+      return Failure(
+        NativeBridgeFailure(e.message ?? 'Could not save backup ZIP.', e),
+      );
+    } on MissingPluginException catch (e) {
+      return Failure(
+        NativeBridgeFailure('Save dialog is unavailable on this platform.', e),
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> getDesktopCaptureStatus() async {
+    try {
+      final raw = await _methodChannel.invokeMapMethod<String, dynamic>(
+        'getDesktopCaptureStatus',
+      );
+      return raw ?? const <String, dynamic>{};
+    } catch (_) {
+      return const <String, dynamic>{};
+    }
+  }
+
+  Future<Result<void, AppFailure>> registerGlobalHotkey(
+    String accelerator,
+  ) async {
+    try {
+      await _methodChannel.invokeMethod<void>(
+        'registerGlobalHotkey',
+        {'accelerator': accelerator},
+      );
+      return const Success(null);
+    } on PlatformException catch (e) {
+      return Failure(
+        NativeBridgeFailure(
+          e.message ?? 'Shortcut could not be registered.',
+          e,
+        ),
+      );
+    } on MissingPluginException {
+      return const Success(null);
+    }
+  }
+
+  Future<Result<void, AppFailure>> setHotkeyMode(String mode) async {
+    try {
+      await _methodChannel.invokeMethod<void>('setHotkeyMode', {'mode': mode});
+      return const Success(null);
+    } on PlatformException catch (e) {
+      return Failure(
+        NativeBridgeFailure(e.message ?? 'Failed to update shortcut mode.', e),
+      );
+    } on MissingPluginException {
+      return const Success(null);
+    }
+  }
+
+  Future<Result<void, AppFailure>> setDesktopPreferences({
+    bool? launchAtLogin,
+    bool? minimizeToTray,
+    bool? autoCopyOnComplete,
+    bool? autoPasteOnComplete,
+    bool? showOverlayPill,
+  }) async {
+    try {
+      await _methodChannel.invokeMethod<void>('setDesktopPreferences', {
+        if (launchAtLogin != null) 'launchAtLogin': launchAtLogin,
+        if (minimizeToTray != null) 'minimizeToTray': minimizeToTray,
+        if (autoCopyOnComplete != null)
+          'autoCopyOnComplete': autoCopyOnComplete,
+        if (autoPasteOnComplete != null)
+          'autoPasteOnComplete': autoPasteOnComplete,
+        if (showOverlayPill != null) 'showOverlayPill': showOverlayPill,
+      });
+      return const Success(null);
+    } on PlatformException catch (e) {
+      return Failure(
+        NativeBridgeFailure(
+          e.message ?? 'Failed to update desktop preferences.',
+          e,
+        ),
+      );
+    } on MissingPluginException {
+      return const Success(null);
+    }
+  }
+}
+
+/// Snapshot of desktop quick-capture state (hotkey, tray, display server, auto-copy/paste).
+class DesktopCaptureStatus {
+  final String hotkey;
+  final String hotkeyMode;
+  final bool hotkeyRegistered;
+  final String? hotkeyError;
+  final String displayServer; // 'win32' | 'x11' | 'wayland' | 'unknown'
+  final bool launchAtLogin;
+  final bool minimizeToTray;
+  final bool autoCopyOnComplete;
+  final bool autoPasteOnComplete;
+  final bool showOverlayPill;
+  final bool autoPasteSupported;
+
+  const DesktopCaptureStatus({
+    this.hotkey = 'Ctrl+Shift+Space',
+    this.hotkeyMode = 'toggle',
+    this.hotkeyRegistered = false,
+    this.hotkeyError,
+    this.displayServer = 'unknown',
+    this.launchAtLogin = false,
+    this.minimizeToTray = true,
+    this.autoCopyOnComplete = true,
+    this.autoPasteOnComplete = false,
+    this.showOverlayPill = true,
+    this.autoPasteSupported = true,
+  });
+
+  factory DesktopCaptureStatus.fromMap(Map<String, dynamic> map) {
+    return DesktopCaptureStatus(
+      hotkey: map['hotkey'] as String? ?? 'Ctrl+Shift+Space',
+      hotkeyMode: map['hotkeyMode'] as String? ?? 'toggle',
+      hotkeyRegistered: map['hotkeyRegistered'] as bool? ?? false,
+      hotkeyError: map['hotkeyError'] as String?,
+      displayServer: map['displayServer'] as String? ?? 'unknown',
+      launchAtLogin: map['launchAtLogin'] as bool? ?? false,
+      minimizeToTray: map['minimizeToTray'] as bool? ?? true,
+      autoCopyOnComplete: map['autoCopyOnComplete'] as bool? ?? true,
+      autoPasteOnComplete: map['autoPasteOnComplete'] as bool? ?? false,
+      showOverlayPill: map['showOverlayPill'] as bool? ?? true,
+      autoPasteSupported: map['autoPasteSupported'] as bool? ?? true,
+    );
+  }
 }

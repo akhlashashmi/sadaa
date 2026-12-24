@@ -211,14 +211,17 @@ class _RecordingDetailScreenState extends ConsumerState<RecordingDetailScreen> {
               ),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppTheme.space2,
-              8,
-              AppTheme.space2,
-              AppTheme.space4,
-            ),
-            children: [
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 740),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.space2,
+                  8,
+                  AppTheme.space2,
+                  AppTheme.space4,
+                ),
+                children: [
               // Editorial Transcript Card
               Card(
                 child: Padding(
@@ -520,6 +523,8 @@ class _RecordingDetailScreenState extends ConsumerState<RecordingDetailScreen> {
                 ),
               ),
             ],
+          ),
+            ),
           ),
         );
       },

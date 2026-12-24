@@ -266,11 +266,14 @@ class _ModelManagerScreenState extends ConsumerState<ModelManagerScreen> {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
-          slivers: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 740),
+            child: CustomScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              slivers: [
             // Matching Recordings screen: AppBar pushes away when search is active
             if (!searchTakesOverBar)
               SliverAppBar(
@@ -589,6 +592,8 @@ class _ModelManagerScreenState extends ConsumerState<ModelManagerScreen> {
               ),
             ),
           ],
+        ),
+          ),
         ),
       ),
     );

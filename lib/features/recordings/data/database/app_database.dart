@@ -28,9 +28,16 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Resolves the canonical SQLite file path owned exclusively by Drift.
+  /// On desktop, uses AppSupport (`%APPDATA%` / `~/.local/share`) instead of
+  /// `Documents/` so cloud sync tools (e.g., OneDrive) never lock WAL/SHM files.
   static Future<String> resolveDatabasePath() async {
-    final docsDir = await getApplicationDocumentsDirectory();
-    return p.join(docsDir.path, AppConstants.databaseFileName);
+    final dir = (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS))
+        ? await getApplicationSupportDirectory()
+        : await getApplicationDocumentsDirectory();
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return p.join(dir.path, AppConstants.databaseFileName);
   }
 
   static LazyDatabase _openConnection() {

@@ -84,6 +84,49 @@ class SelectOptimalModelUseCase {
   const SelectOptimalModelUseCase();
 
   OptimalModelRecommendation execute(DeviceProfile profile) {
+    if (profile.isDesktop) {
+      final desktopThreads = (profile.cpuCores ~/ 2).clamp(2, 8);
+      if (profile.totalRamMb >= 12288 &&
+          (profile.hasAvx2 || profile.isArm64) &&
+          profile.cpuCores >= 6) {
+        return OptimalModelRecommendation(
+          tier: HardwareTier.flagship,
+          recommendedModelId: 'large-v3-turbo-q5_0',
+          recommendedFastEnglishModelId: 'parakeet-tdt-0.6b-v2-int8',
+          recommendedCompactEnglishModelId: 'moonshine-v2-base-en',
+          recommendedThreads: desktopThreads.clamp(4, 8),
+          rationale:
+              'Desktop-grade Urdu + English precision powered by ${profile.totalRamMb ~/ 1024} GB RAM and ${profile.hasAvx2 ? 'AVX2' : 'ARM64'}.',
+          fastEnglishRationale:
+              'NVIDIA Parakeet TDT 0.6B delivers top punctuated English accuracy on desktop CPUs.',
+        );
+      }
+      if (profile.totalRamMb >= 6144 && profile.cpuCores >= 4) {
+        return OptimalModelRecommendation(
+          tier: HardwareTier.midRange,
+          recommendedModelId: 'small-q5_1',
+          recommendedFastEnglishModelId: 'moonshine-v2-base-en',
+          recommendedCompactEnglishModelId: 'moonshine-v2-tiny-en',
+          recommendedThreads: desktopThreads.clamp(2, 6),
+          rationale:
+              'Balanced desktop Urdu + English model suited for ${profile.totalRamMb ~/ 1024} GB RAM.',
+          fastEnglishRationale:
+              'Moonshine v2 Base runs significantly faster than Whisper for English dictation.',
+        );
+      }
+      return OptimalModelRecommendation(
+        tier: HardwareTier.lowEnd,
+        recommendedModelId: 'tiny-q5_1',
+        recommendedFastEnglishModelId: 'moonshine-v2-tiny-en',
+        recommendedCompactEnglishModelId: 'zipformer-small-en-int8',
+        recommendedThreads: profile.cpuCores.clamp(1, 4),
+        rationale:
+            'Lightweight multilingual Urdu + English model for modest desktop hardware.',
+        fastEnglishRationale:
+            'Compact 42 MB Moonshine v2 model for instant offline English dictation.',
+      );
+    }
+
     if (!profile.isArm64 || profile.totalRamMb < 4096 || profile.cpuCores <= 4) {
       final compactFirst = !profile.isArm64 || profile.totalRamMb < 2560;
       return OptimalModelRecommendation(

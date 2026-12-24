@@ -147,5 +147,49 @@ void main() {
         isFalse,
       );
     });
+
+    test('selects large-v3-turbo-q5_0 for x86_64 desktop with AVX2 and >=12GB RAM',
+        () {
+      const profile = DeviceProfile(
+        isArm64: false,
+        isDesktop: true,
+        hasAvx2: true,
+        arch: 'x86_64',
+        osName: 'windows',
+        totalRamMb: 16384,
+        cpuCores: 12,
+        hasNeon: false,
+        hasFp16: false,
+        hasDotProd: false,
+        socModel: 'AMD Ryzen 5 5600',
+      );
+
+      final rec = useCase.execute(profile);
+      expect(rec.tier, HardwareTier.flagship);
+      expect(rec.recommendedModelId, 'large-v3-turbo-q5_0');
+      expect(rec.recommendedFastEnglishModelId, 'parakeet-tdt-0.6b-v2-int8');
+      expect(rec.recommendedThreads, 6);
+    });
+
+    test('selects small-q5_1 for 8GB quad-core Linux desktop', () {
+      const profile = DeviceProfile(
+        isArm64: false,
+        isDesktop: true,
+        hasAvx2: true,
+        arch: 'x86_64',
+        osName: 'linux',
+        totalRamMb: 8192,
+        cpuCores: 4,
+        hasNeon: false,
+        hasFp16: false,
+        hasDotProd: false,
+        socModel: 'Intel Core i5-8250U',
+      );
+
+      final rec = useCase.execute(profile);
+      expect(rec.tier, HardwareTier.midRange);
+      expect(rec.recommendedModelId, 'small-q5_1');
+      expect(rec.recommendedFastEnglishModelId, 'moonshine-v2-base-en');
+    });
   });
 }

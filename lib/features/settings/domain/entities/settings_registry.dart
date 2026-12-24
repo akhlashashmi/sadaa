@@ -37,6 +37,13 @@ enum SettingItemId {
   persistentNotification,
   controlCenterTile,
   batteryReliability,
+  globalHotkey,
+  hotkeyMode,
+  desktopOverlayPill,
+  autoCopyTranscript,
+  autoPasteTranscript,
+  launchAtLogin,
+  minimizeToTray,
   themeMode,
   autoDeleteWav,
   cpuThreads,
@@ -57,6 +64,8 @@ class SettingItemDescriptor {
   final String title;
   final String subtitle;
   final List<String> keywords;
+  final bool mobileOnly;
+  final bool desktopOnly;
 
   const SettingItemDescriptor({
     required this.id,
@@ -65,6 +74,8 @@ class SettingItemDescriptor {
     required this.title,
     required this.subtitle,
     this.keywords = const [],
+    this.mobileOnly = false,
+    this.desktopOnly = false,
   });
 }
 
@@ -207,13 +218,14 @@ abstract final class SettingsRegistry {
       ],
     ),
 
-    // Quick Capture
+    // Quick Capture (Mobile)
     SettingItemDescriptor(
       id: SettingItemId.edgeHandle,
       sectionId: SettingSectionId.quickCapture,
       sectionLabel: 'QUICK CAPTURE',
       title: 'Edge capture handle',
       subtitle: 'Tap or swipe inward to record. Auto-hides during screen recording.',
+      mobileOnly: true,
       keywords: [
         'edge',
         'handle',
@@ -237,6 +249,7 @@ abstract final class SettingsRegistry {
       sectionLabel: 'QUICK CAPTURE',
       title: 'Persistent notification toggle',
       subtitle: 'Silent Record / Stop control in shade & lock screen.',
+      mobileOnly: true,
       keywords: [
         'notification',
         'persistent',
@@ -255,6 +268,7 @@ abstract final class SettingsRegistry {
       sectionLabel: 'QUICK CAPTURE',
       title: 'Control Center tile',
       subtitle: 'One-tap record toggle right in Quick Settings.',
+      mobileOnly: true,
       keywords: [
         'tile',
         'quick settings',
@@ -270,6 +284,7 @@ abstract final class SettingsRegistry {
       sectionLabel: 'QUICK CAPTURE',
       title: 'Background reliability',
       subtitle: 'Set Sada to Unrestricted battery usage.',
+      mobileOnly: true,
       keywords: [
         'battery',
         'unrestricted',
@@ -448,11 +463,87 @@ abstract final class SettingsRegistry {
       subtitle: 'dev.akhlasahmed.sada · akhlasahmed.dev',
       keywords: ['about', 'version', 'author', 'website', 'akhlas', 'sada'],
     ),
+
+    // Desktop Quick Capture (Windows / Linux / macOS)
+    SettingItemDescriptor(
+      id: SettingItemId.globalHotkey,
+      sectionId: SettingSectionId.quickCapture,
+      sectionLabel: 'QUICK CAPTURE',
+      title: 'Global shortcut',
+      subtitle: 'Press anywhere to start or stop.',
+      desktopOnly: true,
+      keywords: [
+        'hotkey',
+        'shortcut',
+        'keybind',
+        'keyboard',
+        'global',
+        'ctrl',
+        'shift',
+        'space',
+        'windows',
+        'linux',
+      ],
+    ),
+    SettingItemDescriptor(
+      id: SettingItemId.hotkeyMode,
+      sectionId: SettingSectionId.quickCapture,
+      sectionLabel: 'QUICK CAPTURE',
+      title: 'Shortcut mode',
+      subtitle: 'Toggle press or push-to-talk.',
+      desktopOnly: true,
+      keywords: ['toggle', 'push to talk', 'ptt', 'hold', 'mode', 'hotkey'],
+    ),
+    SettingItemDescriptor(
+      id: SettingItemId.desktopOverlayPill,
+      sectionId: SettingSectionId.quickCapture,
+      sectionLabel: 'QUICK CAPTURE',
+      title: 'Recording overlay pill',
+      subtitle: 'Compact floating bar while active.',
+      desktopOnly: true,
+      keywords: ['overlay', 'pill', 'waveform', 'floating', 'bar', 'always on top'],
+    ),
+    SettingItemDescriptor(
+      id: SettingItemId.autoCopyTranscript,
+      sectionId: SettingSectionId.quickCapture,
+      sectionLabel: 'QUICK CAPTURE',
+      title: 'Auto-copy transcript',
+      subtitle: 'Copy text when finished.',
+      desktopOnly: true,
+      keywords: ['auto', 'copy', 'clipboard', 'transcript', 'instant'],
+    ),
+    SettingItemDescriptor(
+      id: SettingItemId.autoPasteTranscript,
+      sectionId: SettingSectionId.quickCapture,
+      sectionLabel: 'QUICK CAPTURE',
+      title: 'Auto-paste at cursor',
+      subtitle: 'Type result into active app.',
+      desktopOnly: true,
+      keywords: ['paste', 'cursor', 'auto', 'dictate', 'insert', 'ctrl+v'],
+    ),
+    SettingItemDescriptor(
+      id: SettingItemId.launchAtLogin,
+      sectionId: SettingSectionId.quickCapture,
+      sectionLabel: 'QUICK CAPTURE',
+      title: 'Launch at login',
+      subtitle: 'Start quietly in system tray.',
+      desktopOnly: true,
+      keywords: ['startup', 'boot', 'login', 'autostart', 'background'],
+    ),
+    SettingItemDescriptor(
+      id: SettingItemId.minimizeToTray,
+      sectionId: SettingSectionId.quickCapture,
+      sectionLabel: 'QUICK CAPTURE',
+      title: 'Minimize to tray',
+      subtitle: 'Keep shortcut active on close.',
+      desktopOnly: true,
+      keywords: ['tray', 'close', 'hide', 'background', 'minimize'],
+    ),
   ];
 
   /// Ranks matching items using multi-token scoring across title, section,
   /// subtitle, and synonym keywords so partial and multi-word queries feel instant.
-  static List<SettingSearchMatch> search(String rawQuery) {
+  static List<SettingSearchMatch> search(String rawQuery, {bool? isDesktop}) {
     final normalized = rawQuery.trim().toLowerCase();
     if (normalized.isEmpty) return const [];
     final tokens = normalized
@@ -462,6 +553,8 @@ abstract final class SettingsRegistry {
 
     final matches = <SettingSearchMatch>[];
     for (final item in items) {
+      if (isDesktop == true && item.mobileOnly) continue;
+      if (isDesktop == false && item.desktopOnly) continue;
       final title = item.title.toLowerCase();
       final subtitle = item.subtitle.toLowerCase();
       final section = item.sectionLabel.toLowerCase();

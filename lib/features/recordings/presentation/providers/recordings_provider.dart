@@ -4,6 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/platform/native_bridge.dart';
+import '../../../../core/platform/platform_capabilities.dart';
 import '../../../../core/result/result.dart';
 import '../../../hardware/presentation/providers/hardware_provider.dart';
 import '../../../models/presentation/providers/model_manager_provider.dart';
@@ -265,17 +266,19 @@ class CaptureController extends _$CaptureController {
   Future<String?> startCapture() async {
     state = state.copyWith(isBusy: true, clearMessage: true);
 
-    final micStatus = await Permission.microphone.request();
-    if (!micStatus.isGranted) {
-      const msg = 'Microphone permission is required for offline capture.';
-      state = state.copyWith(isBusy: false, statusMessage: msg);
-      return msg;
-    }
+    if (PlatformCapabilities.supportsRuntimePermissions) {
+      final micStatus = await Permission.microphone.request();
+      if (!micStatus.isGranted) {
+        const msg = 'Microphone permission is required for offline capture.';
+        state = state.copyWith(isBusy: false, statusMessage: msg);
+        return msg;
+      }
 
-    // Request notification permission on Android 13+ gracefully (non-blocking).
-    final notifStatus = await Permission.notification.status;
-    if (notifStatus.isDenied) {
-      await Permission.notification.request();
+      // Request notification permission on Android 13+ gracefully (non-blocking).
+      final notifStatus = await Permission.notification.status;
+      if (notifStatus.isDenied) {
+        await Permission.notification.request();
+      }
     }
 
     final bridge = ref.read(nativeBridgeProvider);

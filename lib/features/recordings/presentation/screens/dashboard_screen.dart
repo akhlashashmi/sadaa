@@ -284,19 +284,36 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       }
     });
 
-    return Scaffold(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+            _searchFocusNode.requestFocus(),
+        const SingleActivator(LogicalKeyboardKey.comma, control: true):
+            _openSettings,
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (_isSearchFocused || _searchController.text.isNotEmpty) {
+            _exitSearch();
+          }
+        },
+      },
+      child: Focus(
+        autofocus: false,
+        child: Scaffold(
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          onRefresh: _onRefresh,
-          color: palette.textPrimary,
-          backgroundColor: palette.card,
-          child: CustomScrollView(
-            controller: _scrollController,
-            physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
-            ),
-            slivers: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 740),
+            child: RefreshIndicator(
+              onRefresh: _onRefresh,
+              color: palette.textPrimary,
+              backgroundColor: palette.card,
+              child: CustomScrollView(
+                controller: _scrollController,
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                slivers: [
               // Animated top header: AppBar smoothly pushes up when search takes focus
               if (!searchTakesOverBar)
                 SliverAppBar(
@@ -479,6 +496,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               ),
             ],
           ),
+            ),
+          ),
         ),
       ),
       floatingActionButton: AnimatedSwitcher(
@@ -533,6 +552,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   child: const Icon(Icons.mic_rounded, size: 26),
                 ),
               ),
+      ),
+    ),
       ),
     );
   }

@@ -61,5 +61,24 @@ void main() {
         contains(SettingItemId.controlCenterTile),
       );
     });
+
+    test('filters mobile-only vs desktop-only entries accurately', () {
+      expect(
+        SettingsRegistry.search('hotkey', isDesktop: true).map((m) => m.item.id),
+        contains(SettingItemId.globalHotkey),
+      );
+      expect(
+        SettingsRegistry.search('hotkey', isDesktop: false),
+        isEmpty,
+      );
+      expect(
+        SettingsRegistry.search('battery', isDesktop: true),
+        isEmpty,
+      );
+      expect(
+        SettingsRegistry.search('battery', isDesktop: false).map((m) => m.item.id),
+        contains(SettingItemId.batteryReliability),
+      );
+    });
   });
 }

@@ -20,31 +20,36 @@ class SettingsSubpageScaffold extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
-          slivers: [
-            SliverAppBar(
-              floating: true,
-              snap: true,
-              pinned: false,
-              toolbarHeight: 54,
-              backgroundColor: palette.canvas,
-              surfaceTintColor: Colors.transparent,
-              titleSpacing: 0,
-              title: Text(title),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                AppTheme.space2,
-                6,
-                AppTheme.space2,
-                36,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 740),
+            child: CustomScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
               ),
-              sliver: SliverList.list(children: children),
+              slivers: [
+                SliverAppBar(
+                  floating: true,
+                  snap: true,
+                  pinned: false,
+                  toolbarHeight: 54,
+                  backgroundColor: palette.canvas,
+                  surfaceTintColor: Colors.transparent,
+                  titleSpacing: 0,
+                  title: Text(title),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTheme.space2,
+                    6,
+                    AppTheme.space2,
+                    36,
+                  ),
+                  sliver: SliverList.list(children: children),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

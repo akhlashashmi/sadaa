@@ -7,6 +7,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/platform/platform_capabilities.dart';
 import '../../../../core/result/result.dart';
 import '../../../hardware/presentation/providers/hardware_provider.dart';
 import '../../../models/presentation/providers/model_manager_provider.dart';
@@ -163,6 +164,19 @@ class SettingsController extends _$SettingsController {
       }
       if (summary.modelCount > 0) {
         parts.add('${summary.modelCount} model(s)');
+      }
+
+      if (PlatformCapabilities.supportsNativeSaveDialog) {
+        final saveRes = await ref.read(nativeBridgeProvider).saveBackupZip(
+              sourcePath: summary.zipPath,
+              suggestedName: 'sada_backup_$stamp.zip',
+            );
+        return switch (saveRes) {
+          Success(:final value) => value == null
+              ? null
+              : 'Saved backup (${parts.join(' and ')}) to $value',
+          Failure(:final error) => error.message,
+        };
       }
 
       await Share.shareXFiles(
