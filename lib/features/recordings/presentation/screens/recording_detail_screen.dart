@@ -311,60 +311,122 @@ class _RecordingDetailScreenState extends ConsumerState<RecordingDetailScreen> {
                   ),
                 ),
               ],
-              // Editorial Transcript Card
+              // Compact Audio Player Card (top)
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: double.infinity,
-                        child: SelectableText(
-                          text,
-                          textDirection:
-                              isRtl ? TextDirection.rtl : TextDirection.ltr,
-                          textAlign: isRtl ? TextAlign.right : TextAlign.left,
-                          style: TextStyle(
-                            color: recording.hasTranscript
-                                ? palette.textPrimary
-                                : palette.textSecondary,
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w400,
-                            height: isRtl ? 1.82 : 1.56,
-                            letterSpacing: isRtl ? 0 : -0.05,
+                      Row(
+                        children: [
+                          IconButton.filled(
+                            onPressed: audioExists
+                                ? () => _togglePlayback(recording)
+                                : null,
+                            style: IconButton.styleFrom(
+                              backgroundColor: palette.accent,
+                              foregroundColor: palette.onAccent,
+                              disabledBackgroundColor: palette.disabledBg,
+                              disabledForegroundColor: palette.disabledFg,
+                              minimumSize: const Size(42, 42),
+                              shape: const CircleBorder(),
+                            ),
+                            icon: Icon(
+                              _isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 20,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    trackHeight: 2.5,
+                                    thumbShape: const RoundSliderThumbShape(
+                                      enabledThumbRadius: 5.5,
+                                    ),
+                                    overlayShape: const RoundSliderOverlayShape(
+                                      overlayRadius: 12,
+                                    ),
+                                  ),
+                                  child: Slider(
+                                    value: effectiveDuration > 0
+                                        ? _positionMs
+                                            .clamp(0, effectiveDuration)
+                                            .toDouble()
+                                        : 0,
+                                    max: effectiveDuration > 0
+                                        ? effectiveDuration.toDouble()
+                                        : 1,
+                                    onChanged: audioExists
+                                        ? (value) {
+                                            final ms = value.round();
+                                            setState(() => _positionMs = ms);
+                                            ref
+                                                .read(nativeBridgeProvider)
+                                                .seekAudio(ms);
+                                          }
+                                        : null,
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        RecordingCard.formatDuration(
+                                          _positionMs,
+                                        ),
+                                        style: TextStyle(
+                                          color: palette.textSecondary,
+                                          fontSize: 11,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                      Text(
+                                        RecordingCard.formatDuration(
+                                          effectiveDuration,
+                                        ),
+                                        style: TextStyle(
+                                          color: palette.textSecondary,
+                                          fontSize: 11,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      if (recording.tags.isNotEmpty) ...[
-                        const SizedBox(height: 16),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final tag in recording.tags)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: palette.surfaceHigh,
-                                  borderRadius: BorderRadius.circular(
-                                    AppTheme.pillRadius,
-                                  ),
-                                  border: Border.all(color: palette.border),
-                                ),
-                                child: Text(
-                                  '#$tag',
-                                  style: TextStyle(
-                                    color: palette.textSecondary,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                          ],
+                      if (!audioExists) ...[
+                        const SizedBox(height: 6),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(
+                            'Original audio file is no longer on disk.',
+                            style: TextStyle(
+                              color: palette.textSecondary,
+                              fontSize: 11.5,
+                            ),
+                          ),
                         ),
                       ],
                     ],
@@ -491,122 +553,60 @@ class _RecordingDetailScreenState extends ConsumerState<RecordingDetailScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Compact Audio Player Card
+              // Editorial Transcript Card
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
+                  padding: const EdgeInsets.all(18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          IconButton.filled(
-                            onPressed: audioExists
-                                ? () => _togglePlayback(recording)
-                                : null,
-                            style: IconButton.styleFrom(
-                              backgroundColor: palette.accent,
-                              foregroundColor: palette.onAccent,
-                              disabledBackgroundColor: palette.disabledBg,
-                              disabledForegroundColor: palette.disabledFg,
-                              minimumSize: const Size(42, 42),
-                              shape: const CircleBorder(),
-                            ),
-                            icon: Icon(
-                              _isPlaying
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              size: 20,
-                            ),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SelectableText(
+                          text,
+                          textDirection:
+                              isRtl ? TextDirection.rtl : TextDirection.ltr,
+                          textAlign: isRtl ? TextAlign.right : TextAlign.left,
+                          style: TextStyle(
+                            color: recording.hasTranscript
+                                ? palette.textPrimary
+                                : palette.textSecondary,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w400,
+                            height: isRtl ? 1.82 : 1.56,
+                            letterSpacing: isRtl ? 0 : -0.05,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                SliderTheme(
-                                  data: SliderTheme.of(context).copyWith(
-                                    trackHeight: 2.5,
-                                    thumbShape: const RoundSliderThumbShape(
-                                      enabledThumbRadius: 5.5,
-                                    ),
-                                    overlayShape: const RoundSliderOverlayShape(
-                                      overlayRadius: 12,
-                                    ),
-                                  ),
-                                  child: Slider(
-                                    value: effectiveDuration > 0
-                                        ? _positionMs
-                                            .clamp(0, effectiveDuration)
-                                            .toDouble()
-                                        : 0,
-                                    max: effectiveDuration > 0
-                                        ? effectiveDuration.toDouble()
-                                        : 1,
-                                    onChanged: audioExists
-                                        ? (value) {
-                                            final ms = value.round();
-                                            setState(() => _positionMs = ms);
-                                            ref
-                                                .read(nativeBridgeProvider)
-                                                .seekAudio(ms);
-                                          }
-                                        : null,
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        RecordingCard.formatDuration(
-                                          _positionMs,
-                                        ),
-                                        style: TextStyle(
-                                          color: palette.textSecondary,
-                                          fontSize: 11,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                      ),
-                                      Text(
-                                        RecordingCard.formatDuration(
-                                          effectiveDuration,
-                                        ),
-                                        style: TextStyle(
-                                          color: palette.textSecondary,
-                                          fontSize: 11,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                      if (!audioExists) ...[
-                        const SizedBox(height: 6),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Text(
-                            'Original WAV file is no longer on disk.',
-                            style: TextStyle(
-                              color: palette.textSecondary,
-                              fontSize: 11.5,
-                            ),
-                          ),
+                      if (recording.tags.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final tag in recording.tags)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: palette.surfaceHigh,
+                                  borderRadius: BorderRadius.circular(
+                                    AppTheme.pillRadius,
+                                  ),
+                                  border: Border.all(color: palette.border),
+                                ),
+                                child: Text(
+                                  '#$tag',
+                                  style: TextStyle(
+                                    color: palette.textSecondary,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                     ],

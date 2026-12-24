@@ -323,10 +323,10 @@ class SettingsCheckboxTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            SizedBox(
-              width: 64,
-              height: 34,
-              child: Center(
+            Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                height: 34,
                 child: Checkbox(
                   value: value,
                   onChanged: enabled && onChanged != null
@@ -334,6 +334,11 @@ class SettingsCheckboxTile extends StatelessWidget {
                       : null,
                   activeColor: palette.accent,
                   checkColor: palette.onAccent,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: const VisualDensity(
+                    horizontal: VisualDensity.minimumDensity,
+                    vertical: VisualDensity.minimumDensity,
+                  ),
                   side: BorderSide(
                     color: enabled ? palette.borderStrong : palette.border,
                     width: 1.4,
@@ -484,9 +489,9 @@ class SettingsPermissionTile extends StatelessWidget {
             const SizedBox(width: 12),
             if (granted)
               SizedBox(
-                width: 74,
                 height: 34,
-                child: Center(
+                child: Align(
+                  alignment: Alignment.centerRight,
                   child: Icon(
                     Icons.check_circle_rounded,
                     size: 22,
