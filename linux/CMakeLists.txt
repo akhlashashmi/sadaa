@@ -113,7 +113,7 @@ install(FILES
   COMPONENT Runtime)
 
 install(FILES
-  "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/dev.akhlasahmed.sadaaa.desktop"
+  "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/dev.akhlasahmed.sadaa.desktop"
   DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/applications"
   COMPONENT Runtime)
 

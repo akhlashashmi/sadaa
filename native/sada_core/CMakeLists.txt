@@ -43,7 +43,10 @@ target_include_directories(sada_core
 
 if (MSVC)
     target_compile_options(sada_core PRIVATE /W3 /utf-8 /EHsc)
-    target_compile_definitions(sada_core PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+    target_compile_definitions(sada_core
+        PUBLIC NOMINMAX _CRT_SECURE_NO_WARNINGS
+        PRIVATE WIN32_LEAN_AND_MEAN
+    )
 else()
     target_compile_options(sada_core PRIVATE -Wall -Wextra -Wno-unused-parameter -fPIC)
 endif()
