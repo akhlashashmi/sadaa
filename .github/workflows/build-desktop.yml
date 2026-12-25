@@ -141,7 +141,7 @@ jobs:
           path: build/windows/installer/sadaa-windows-x64-setup.exe
 
   android-release:
-    name: Android Release APK (arm64-v8a)
+    name: Android Release APKs (arm64-v8a & armeabi-v7a)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -161,11 +161,72 @@ jobs:
       - name: Install Dart dependencies
         run: flutter pub get
 
-      - name: Build Android arm64-v8a release APK
-        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+      - name: Build Android release APKs (arm64-v8a & armeabi-v7a)
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk sadaa-android-arm64-v8a-release.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk sadaa-android-armeabi-v7a-release.apk
 
-      - name: Upload Android APK artifact
+      - name: Upload Android arm64-v8a APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: sadaa-android-arm64-v8a-release
-          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          path: sadaa-android-arm64-v8a-release.apk
+
+      - name: Upload Android armeabi-v7a APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sadaa-android-armeabi-v7a-release
+          path: sadaa-android-armeabi-v7a-release.apk
+
+  publish-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [sada-core-tests, linux-release, windows-release, android-release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat <<'EOF' > release-notes.md
+          ## Downloads
+
+          | Platform | File | Notes |
+          | --- | --- | --- |
+          | **Windows (x64 Installer)** | `sadaa-windows-x64-setup.exe` | Recommended — per-user install, optional desktop icon & quiet tray autostart (`Ctrl+Shift+Space`) |
+          | **Windows (x64 Portable)** | `sadaa-windows-x64-release.zip` | Extract and run `sadaa.exe` |
+          | **Linux (x64 Bundle)** | `sadaa-linux-x64-release.tar.gz` | Extract and run `./sadaa` (X11 native hotkey; Wayland supports binding `sadaa --toggle`) |
+          | **Android (arm64-v8a)** | `sadaa-android-arm64-v8a-release.apk` | Recommended for modern 64-bit phones |
+          | **Android (armeabi-v7a)** | `sadaa-android-armeabi-v7a-release.apk` | For older 32-bit Android devices |
+          | **Checksums** | `SHA256SUMS.txt` | SHA-256 verification hashes for all release files |
+
+          ## Highlights
+          - **100% offline** Urdu & English voice-to-action capture powered by `whisper.cpp` and `sherpa-onnx` v2.0.4 (23 models across 6 engines)
+          - **Reliable long-audio transcription (Android):** silence-aware 20–28s chunking, per-chunk JSON checkpoints, dedicated foreground `TranscriptionService`, post-completion AAC-LC `.m4a` compression (~6x smaller), and automatic model fallback
+          - **Full offline backup & restore:** streaming v2 ZIP archives with optional audio and model weights + automatic path remapping on import
+          - **Always-available capture:** Android slim edge handle with watchdog/restart persistence + Quick Settings tile; Windows & Linux global shortcut (`Ctrl+Shift+Space`), system tray, and non-focus-stealing recording pill
+          - **Developer:** [akhlasahmed.dev](https://akhlasahmed.dev)
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "Sadaa $TAG — Offline Urdu & English Voice Capture" --notes-file release-notes.md
+          else
+            gh release create "$TAG" dist/* \
+              --title "Sadaa $TAG — Offline Urdu & English Voice Capture" \
+              --notes-file release-notes.md
+          fi
