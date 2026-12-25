@@ -48,10 +48,12 @@ constexpr UINT kTrayIconId = 1;
 constexpr UINT kMenuToggle = 1001;
 constexpr UINT kMenuOpen = 1002;
 constexpr UINT kMenuQuit = 1003;
+constexpr UINT kMenuPortfolio = 1004;
+constexpr wchar_t kPortfolioUrl[] = L"https://akhlasahmed.dev";
 constexpr wchar_t kRunKeyPath[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr wchar_t kRunValueName[] = L"Sadaaa";
-constexpr wchar_t kPillClassName[] = L"SadaaaRecordingPillWindow";
-constexpr wchar_t kHotkeyClassName[] = L"SadaaaHotkeyMessageWindow";
+constexpr wchar_t kRunValueName[] = L"Sadaa";
+constexpr wchar_t kPillClassName[] = L"SadaaRecordingPillWindow";
+constexpr wchar_t kHotkeyClassName[] = L"SadaaHotkeyMessageWindow";
 
 std::wstring Utf8ToWide(const std::string& utf8) {
   if (utf8.empty()) return L"";
@@ -260,6 +262,7 @@ struct SadaWindowsBridge::Impl {
   ULONG_PTR gdiplus_token = 0;
   NOTIFYICONDATAW tray_nid{};
   bool tray_added = false;
+  UINT msg_taskbar_created = 0;
 
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> method_channel;
   std::unique_ptr<flutter::EventChannel<flutter::EncodableValue>> event_channel;
@@ -364,7 +367,7 @@ struct SadaWindowsBridge::Impl {
       PostUiTask([this] {
         UpdateTrayTooltip(L"Sadaa — Transcribing…");
         ShowPill(false);
-        ShowBalloon(L"Sadaaa", L"Saved — transcribing offline…");
+        ShowBalloon(L"Sadaa", L"Saved — transcribing offline…");
       });
     };
 
@@ -526,6 +529,7 @@ struct SadaWindowsBridge::Impl {
   }
 
   void InitTrayIcon() {
+    msg_taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
     tray_nid = {};
     tray_nid.cbSize = sizeof(NOTIFYICONDATAW);
     tray_nid.hWnd = host_hwnd;
@@ -534,6 +538,11 @@ struct SadaWindowsBridge::Impl {
     tray_nid.uCallbackMessage = SadaWindowsBridge::kMsgTray;
     tray_nid.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON));
     wcscpy_s(tray_nid.szTip, L"Sadaa — Ready");
+    tray_added = Shell_NotifyIconW(NIM_ADD, &tray_nid) == TRUE;
+  }
+
+  void RestoreTrayIcon() {
+    tray_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     tray_added = Shell_NotifyIconW(NIM_ADD, &tray_nid) == TRUE;
   }
 
@@ -559,6 +568,8 @@ struct SadaWindowsBridge::Impl {
     const bool rec = controller && controller->is_capturing();
     AppendMenuW(menu, MF_STRING, kMenuToggle, rec ? L"Stop & Transcribe" : L"Start Recording");
     AppendMenuW(menu, MF_STRING, kMenuOpen, L"Open Sadaa");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kMenuPortfolio, L"akhlasahmed.dev");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kMenuQuit, L"Quit");
 
@@ -741,7 +752,7 @@ struct SadaWindowsBridge::Impl {
       return;
     }
     if (enable) {
-      const std::wstring cmd = L"\"" + GetExePath() + L"\"";
+      const std::wstring cmd = L"\"" + GetExePath() + L"\" --minimized";
       RegSetValueExW(
           key, kRunValueName, 0, REG_SZ,
           reinterpret_cast<const BYTE*>(cmd.c_str()),
@@ -1081,6 +1092,10 @@ SadaWindowsBridge::~SadaWindowsBridge() {
 
 bool SadaWindowsBridge::HandleWindowMessage(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
   if (!impl_) return false;
+  if (impl_->msg_taskbar_created != 0 && message == impl_->msg_taskbar_created) {
+    impl_->RestoreTrayIcon();
+    return true;
+  }
   switch (message) {
     case kMsgRunTask: {
       auto* fn = reinterpret_cast<std::function<void()>*>(lparam);
@@ -1112,6 +1127,9 @@ bool SadaWindowsBridge::HandleWindowMessage(HWND hwnd, UINT message, WPARAM wpar
         case kMenuOpen:
           ShowMainWindow();
           return true;
+        case kMenuPortfolio:
+          ShellExecuteW(nullptr, L"open", kPortfolioUrl, nullptr, nullptr, SW_SHOWNORMAL);
+          return true;
         case kMenuQuit:
           QuitApplication();
           return true;
@@ -1122,6 +1140,12 @@ bool SadaWindowsBridge::HandleWindowMessage(HWND hwnd, UINT message, WPARAM wpar
       if (ShouldMinimizeToTray()) {
         ShowWindow(hwnd, SW_HIDE);
         return true;
+      }
+      break;
+    }
+    case WM_POWERBROADCAST: {
+      if (wparam == PBT_APMSUSPEND && impl_->controller) {
+        impl_->controller->audio().checkpoint_active_capture();
       }
       break;
     }

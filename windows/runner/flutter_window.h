@@ -11,7 +11,8 @@
 
 class FlutterWindow : public Win32Window {
  public:
-  explicit FlutterWindow(const flutter::DartProject& project);
+  explicit FlutterWindow(const flutter::DartProject& project,
+                         bool start_minimized = false);
   virtual ~FlutterWindow();
 
  protected:
@@ -22,6 +23,7 @@ class FlutterWindow : public Win32Window {
 
  private:
   flutter::DartProject project_;
+  bool start_minimized_ = false;
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<SadaWindowsBridge> sada_bridge_;
 };

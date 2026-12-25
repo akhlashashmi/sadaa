@@ -114,11 +114,31 @@ jobs:
           Compress-Archive -Path "build/windows/x64/runner/Release/*" `
             -DestinationPath "sadaa-windows-x64-release.zip" -Force
 
-      - name: Upload Windows release artifact
+      - name: Upload Windows portable ZIP artifact
         uses: actions/upload-artifact@v4
         with:
           name: sadaa-windows-x64-release
           path: sadaa-windows-x64-release.zip
+
+      - name: Build Windows installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          $pubspec = Get-Content pubspec.yaml -Raw
+          $version = if ($pubspec -match '(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)') { $matches[1] } else { '1.0.0' }
+          Write-Host "Building Sadaa Windows installer v$version using $iscc"
+          & $iscc "/DMyAppVersion=$version" "windows\installer\sadaa.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sadaa-windows-x64-installer
+          path: build/windows/installer/sadaa-windows-x64-setup.exe
 
   android-release:
     name: Android Release APK (arm64-v8a)
